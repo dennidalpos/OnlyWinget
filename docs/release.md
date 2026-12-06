@@ -75,6 +75,8 @@ Review [CREDITS.md](../CREDITS.md#redistribution-check) and compare `ThirdPartyN
 
 `landing/build/` contains a tracked directory marker. Download binaries and their backups stay local. Check the exact filenames and SHA-256 hashes against the intended build before uploading the landing files.
 
+Landing preparation holds the packaging lock, stages both downloads and replaces the page only after the pair is complete. If interrupted, rerun preparation in the same checkout before uploading. Preserve any `.package-recovery` directory until recovery succeeds. Upload only the intended downloads and website files. Keep staging directories, recovery data and older backups off the host.
+
 Install and uninstall request graceful closure only for `$INSTDIR\OnlyWinget.exe`, using the embedded PowerShell helper. It waits up to five seconds per verified owned process; a refused close exits nonzero before file extraction or file/registry removal. Exited processes, null modules and expected access errors are ignored without closing the process; unexpected query errors still stop the operation. Other executable copies are preserved. An unreadable path provides no ownership evidence and does not prove the installation is unlocked. The 32-bit NSIS bootstrap invokes 64-bit Windows PowerShell through `Sysnative`; no process-name kill or forced termination is used. `scripts/test-process-ownership.ps1` covers deterministic inaccessible/null-module candidates in PowerShell 7 and Windows PowerShell 5.1, plus the production macro on isolated windows during both install and uninstall, another running portable copy and a refused close.
 
 Publish the unified setup EXE and portable ZIP:

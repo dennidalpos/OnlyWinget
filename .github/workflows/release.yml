@@ -25,6 +25,7 @@ jobs:
         with:
           ref: ${{ inputs.tag_name != '' && format('refs/tags/{0}', inputs.tag_name) || github.ref }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Validate Release Tag and Version
         id: release
@@ -61,6 +62,10 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_SHA: ${{ steps.release.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
         run: |
           ./scripts/validate-release.ps1 -TagName $env:RELEASE_TAG -ExpectedCommit $env:RELEASE_SHA -CheckRemoteTag -CheckAssets
 

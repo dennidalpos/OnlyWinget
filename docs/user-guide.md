@@ -6,6 +6,8 @@ OnlyWinget combines reusable application lists, WinGet search, application upgra
 
 ## Start safely
 
+WinGet and PowerShell 7 must be in trusted directories listed by absolute path in `PATH`. OnlyWinget ignores relative entries and uses the Windows system directory for Windows PowerShell.
+
 Start OnlyWinget.exe after installation or extracting the entire portable ZIP. Check the [requirements](../README.md#requirements). The app loads the local workspace and detects capabilities. Resolve loading errors before saving new data; preserve the current files when investigating a load error or an unsupported workspace schema.
 
 Navigation contains Home, Packages, Updates, Sources, Activity and Settings. Search is a Packages mode. The navigation also offers **Open logs**. Home shows CPU, memory, disk, uptime, Windows version and connectivity.
@@ -30,7 +32,7 @@ In **Packages → Presets**, create a named list or select an existing one. Add 
 
 The example was captured in OnlyWinget 1.0.2 with sample preset data. WinGet was unavailable to this session, so package metadata is shown as Unknown and install actions are disabled.
 
-Import/export uses onlywinget.preset.v1. Import validates the document and resolves packages against enabled sources; duplicate preset names are refused. Generic JSON and native WinGet export are not equivalent formats.
+Import/export uses onlywinget.preset.v1. Import validates the document and resolves packages against enabled sources; duplicate preset names are refused. Generic JSON and native WinGet export are not equivalent formats. Each JSON field must appear only once in its object. For example, a package with both `id` and `ID` is rejected.
 
 Add/edit/remove entries, export the list, then select packages for the intended install/uninstall action. Persistent editing and preset changes are blocked during an operation. Apply or discard a draft before changing page, mode or preset. If an accepted edit fails to save, fields remain locked and Apply retries that save; do not add the edit again.
 

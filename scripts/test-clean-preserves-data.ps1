@@ -20,6 +20,19 @@ try {
         Set-Content -LiteralPath "$fixtureData/OnlyWinget/$relativePath" -Value 'preserve me' -Encoding utf8
     }
 
+    $link = Join-Path $fixtureRepo 'redirected'
+    New-Item -ItemType Junction -Path $link -Target $fixtureData -ErrorAction Stop | Out-Null
+    try {
+        try {
+            Assert-RepositoryPathInAllowedRoot -Path "$link/OnlyWinget/logs" -RepositoryRoot $fixtureRepo -AllowedRoots @($fixtureRepo) | Out-Null
+            throw 'Accepted a redirected cleanup path.'
+        } catch {
+            if ($_.Exception.Message -notlike '*refused a reparse point*') { throw }
+        }
+    } finally {
+        [IO.Directory]::Delete($link)
+    }
+
     $env:LOCALAPPDATA = $fixtureData
     & "$fixtureRepo/scripts/clean.ps1" -All -DryRun -NonInteractive
     if (-not (Test-Path -LiteralPath "$fixtureRepo/artifacts/generated.txt")) {

@@ -20,6 +20,28 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
         string input, IProgress<string>? output, CancellationToken token) =>
         RunCoreAsync(command, arguments, token, output, Timeout.InfiniteTimeSpan, null, input);
 
+    internal static string? ResolveExecutable(string command, string? searchPath)
+    {
+        if (Path.IsPathFullyQualified(command)) return command;
+        if (command != Path.GetFileName(command) || command.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return null;
+
+        if (OperatingSystem.IsWindows() && command.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase))
+            return Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+
+        // Never let CreateProcess search the application or working directory implicitly.
+        var fileName = OperatingSystem.IsWindows() && !Path.HasExtension(command) ? command + ".exe" : command;
+        foreach (var entry in (searchPath ?? string.Empty).Split(Path.PathSeparator))
+        {
+            var directory = entry.Trim().Trim('"');
+            if (!Path.IsPathFullyQualified(directory)) continue;
+            var candidate = Path.Combine(directory, fileName);
+            if (File.Exists(candidate)) return candidate;
+        }
+
+        return null;
+    }
+
     private static async Task<ExternalProcessResult> RunCoreAsync(
         string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken,
         IProgress<string>? standardOutputLines, TimeSpan? timeout, IProgress<string>? standardErrorLines,
@@ -40,7 +62,10 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
 
         effectiveToken.ThrowIfCancellationRequested();
         using var process = new Process();
-        process.StartInfo.FileName = command;
+        var executable = ResolveExecutable(command, Environment.GetEnvironmentVariable("PATH"));
+        if (executable is null)
+            return new ExternalProcessResult(9009, string.Empty, $"Executable not found on PATH: {command}");
+        process.StartInfo.FileName = executable;
         process.StartInfo.UseShellExecute = false;
         process.StartInfo.CreateNoWindow = true;
         process.StartInfo.RedirectStandardInput = input is not null;
@@ -57,9 +82,10 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
         {
             try
             {
+                effectiveToken.ThrowIfCancellationRequested();
                 process.Start();
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 return new ExternalProcessResult(9009, string.Empty, exception.Message);
             }
@@ -70,7 +96,13 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
                 WriteInputAsync(process.StandardInput.BaseStream, input, effectiveToken);
             try
             {
-                await Task.WhenAll(process.WaitForExitAsync(effectiveToken), standardInput).WaitAsync(effectiveToken).ConfigureAwait(false);
+                // A failed reader must not leave the child blocked on a full pipe.
+                var tasks = new[] { process.WaitForExitAsync(effectiveToken), standardInput, standardOutput, standardError };
+                await foreach (var completed in Task.WhenEach(tasks).WithCancellation(effectiveToken).ConfigureAwait(false))
+                {
+                    await completed.ConfigureAwait(false);
+                }
+                effectiveToken.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException)
             {
@@ -81,30 +113,14 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
                 }
                 throw;
             }
-
-            string stdout;
-            string stderr;
-            try
+            catch
             {
-                stdout = await standardOutput.ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                stdout = string.Empty;
-                global::System.Diagnostics.Debug.WriteLine($"ProcessExternalProcessRunner.RunAsync (stdout): {ex}");
+                TryKill(process);
+                throw;
             }
 
-            try
-            {
-                stderr = await standardError.ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                stderr = ex.Message;
-                global::System.Diagnostics.Debug.WriteLine($"ProcessExternalProcessRunner.RunAsync (stderr): {ex}");
-            }
-
-            return new ExternalProcessResult(process.ExitCode, stdout, stderr);
+            return new ExternalProcessResult(process.ExitCode,
+                await standardOutput.ConfigureAwait(false), await standardError.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -131,33 +147,26 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
         var output = new StringBuilder();
         var currentLine = new StringBuilder();
         var buffer = new char[256];
-        try
+        while (true)
         {
-            while (true)
+            var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
             {
-                var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    break;
-                }
+                break;
+            }
 
-                output.Append(buffer, 0, read);
-                for (var index = 0; index < read; index++)
+            output.Append(buffer, 0, read);
+            for (var index = 0; index < read; index++)
+            {
+                if (buffer[index] is '\r' or '\n')
                 {
-                    if (buffer[index] is '\r' or '\n')
-                    {
-                        ReportLine(currentLine, outputLines);
-                    }
-                    else
-                    {
-                        currentLine.Append(buffer[index]);
-                    }
+                    ReportLine(currentLine, outputLines);
+                }
+                else
+                {
+                    currentLine.Append(buffer[index]);
                 }
             }
-        }
-        catch (Exception exception)
-        {
-            global::System.Diagnostics.Debug.WriteLine($"ProcessExternalProcessRunner.ReadOutputAsync: {exception}");
         }
 
         ReportLine(currentLine, outputLines);

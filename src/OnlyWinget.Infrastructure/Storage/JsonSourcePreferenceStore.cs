@@ -13,7 +13,8 @@ public sealed class JsonSourcePreferenceStore(
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        WriteIndented = true
+        WriteIndented = true,
+        AllowDuplicateProperties = false
     };
 
     public static string DefaultFilePath => Path.Combine(
@@ -55,29 +56,11 @@ public sealed class JsonSourcePreferenceStore(
                 Directory.CreateDirectory(directory);
             }
 
-            var temporaryPath = filePath + ".tmp";
-            try
-            {
-                await using (var stream = File.Create(temporaryPath))
-                {
-                    var normalized = Normalize(preferences);
-                    await JsonSerializer.SerializeAsync(
-                            stream,
-                            new SourcePreferencesDocument(1, normalized.DisabledSources, normalized.DefaultSourcesConfigured),
-                            JsonOptions,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-                }
-
-                File.Move(temporaryPath, filePath, overwrite: true);
-            }
-            finally
-            {
-                if (File.Exists(temporaryPath))
-                {
-                    File.Delete(temporaryPath);
-                }
-            }
+            var normalized = Normalize(preferences);
+            var document = new SourcePreferencesDocument(1, normalized.DisabledSources, normalized.DefaultSourcesConfigured);
+            await AtomicFile.WriteAsync(filePath,
+                stream => JsonSerializer.SerializeAsync(stream, document, JsonOptions, cancellationToken),
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {

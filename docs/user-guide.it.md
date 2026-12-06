@@ -4,6 +4,8 @@ OnlyWinget riunisce liste riutilizzabili di applicazioni, ricerca WinGet e aggio
 
 ## Prima di iniziare
 
+Per usare WinGet e PowerShell 7, le rispettive cartelle devono essere attendibili e indicate con percorsi assoluti in `PATH`. OnlyWinget ignora le voci relative e cerca Windows PowerShell nella cartella di sistema di Windows.
+
 Avvia `OnlyWinget.exe` dopo l'installazione o l'estrazione completa dello ZIP. Verifica i [requisiti](../README.md#requirements). L'app legge le funzionalità disponibili e carica il workspace locale; gli errori di caricamento vanno risolti prima di salvare nuovi dati.
 
 Il menu contiene Home, Pacchetti, Aggiornamenti, Sorgenti, Attività e Impostazioni. Cerca è una modalità di Pacchetti. Apri log consente di accedere alla diagnostica anche dal menu laterale.
@@ -27,7 +29,7 @@ Home mostra CPU, memoria, disco, uptime, versione di Windows e connettività, ol
 
 In **Pacchetti → Preset**, crea una lista con un nome oppure selezionane una esistente. Aggiungi le applicazioni tramite ID e sorgente o dalla modalità Cerca. L'identità comprende entrambi: lo stesso ID da sorgenti diverse può rappresentare due voci distinte.
 
-Importa ed esporta file nel formato `onlywinget.preset.v1`. L'importazione valida il documento e risolve i pacchetti nelle sorgenti abilitate prima di accettare il preset; un nome già esistente viene rifiutato. Un file JSON generico o l'export nativo di WinGet non è un preset OnlyWinget.
+Importa ed esporta file nel formato `onlywinget.preset.v1`. L'importazione valida il documento e risolve i pacchetti nelle sorgenti abilitate prima di accettare il preset; un nome già esistente viene rifiutato. Un file JSON generico o l'export nativo di WinGet non è un preset OnlyWinget. Ogni campo JSON deve comparire una sola volta nel proprio oggetto. Per esempio, un pacchetto con entrambi i campi `id` e `ID` viene rifiutato.
 
 ```mermaid
 flowchart TD

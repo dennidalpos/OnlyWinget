@@ -24,6 +24,18 @@ try {
     }
     if (-not $failed -or [IO.File]::ReadAllText($htmlPath) -cne $html) { throw 'Missing current artifacts were not rejected before HTML mutation.' }
     foreach ($index in @(5, 6)) { [IO.File]::WriteAllText((Join-Path $fixtureRoot $files[$index]), 'current release') }
+    foreach ($index in @(7, 8)) { [IO.File]::WriteAllText((Join-Path $fixtureRoot $files[$index]), 'previous build') }
+    $locked = [IO.File]::OpenRead((Join-Path $fixtureRoot $files[8]))
+    $failed = $false
+    try { Copy-CurrentLandingArtifactPair -RepositoryRoot $fixtureRoot }
+    catch { $failed = $true }
+    finally { $locked.Dispose() }
+    if (-not $failed -or [IO.File]::ReadAllText($htmlPath) -cne $html) { throw 'Locked download changed the landing.' }
+    foreach ($index in @(7, 8)) {
+        if ([IO.File]::ReadAllText((Join-Path $fixtureRoot $files[$index])) -cne 'previous build') {
+            throw 'Failed promotion left a mixed pair of downloads.'
+        }
+    }
     Copy-CurrentLandingArtifactPair -RepositoryRoot $fixtureRoot
     if ([IO.File]::ReadAllText($htmlPath) -match '1.0.1' -or @(Get-ChildItem -LiteralPath (Join-Path $fixtureRoot 'landing/build') -File).Count -ne 3) {
         throw 'Prepared landing selected an old release or deleted unrelated files.'

@@ -1,11 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OnlyWinget.Application.Storage;
+using OnlyWinget.Infrastructure.Storage;
 
 namespace OnlyWinget.Services;
 
 [JsonSerializable(typeof(AppSettings))]
-[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSourceGenerationOptions(WriteIndented = true, AllowDuplicateProperties = false)]
 internal partial class AppSettingsJsonContext : JsonSerializerContext
 {
 }
@@ -37,12 +38,10 @@ internal sealed class JsonAppSettingsService : IAppSettingsService
         {
             var directory = Path.GetDirectoryName(filePath)!;
             Directory.CreateDirectory(directory);
-            var temporaryPath = filePath + ".tmp";
-            await File.WriteAllTextAsync(
-                temporaryPath,
+            await AtomicFile.WriteTextAsync(
+                filePath,
                 JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings),
                 cancellationToken);
-            File.Move(temporaryPath, filePath, true);
             Current = settings;
         }
         finally

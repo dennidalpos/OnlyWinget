@@ -9,6 +9,8 @@ namespace OnlyWinget.Infrastructure.System;
 /// <summary>Restart control through the system shutdown.exe (no elevation prompt is added; it needs the user's own rights).</summary>
 public sealed class ShutdownRestartService(ILogger<ShutdownRestartService>? logger = null) : ISystemRestartService
 {
+    internal Func<ProcessStartInfo, Process?> StartProcess { get; init; } = Process.Start;
+
     public bool IsRestartPending()
     {
         if (!OperatingSystem.IsWindows())
@@ -72,13 +74,15 @@ public sealed class ShutdownRestartService(ILogger<ShutdownRestartService>? logg
 
         try
         {
-            using var process = Process.Start(startInfo);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var process = StartProcess(startInfo);
             if (process is null)
             {
                 return false;
             }
 
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            // Once submitted, report the actual result of the system command.
+            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             logger?.LogInformation("shutdown.exe {Arguments} exited with {ExitCode}.", string.Join(' ', arguments), process.ExitCode);
             return process.ExitCode == 0;
         }

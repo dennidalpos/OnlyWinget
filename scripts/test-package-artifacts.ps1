@@ -152,6 +152,10 @@ Wait-Event -Timeout 60 | Out-Null
     Remove-Item -LiteralPath $setup, $portable
     Initialize-PackagePromotion -OutputDirectory $output -Names $names
     [IO.File]::WriteAllText($setup, 'interrupted first publication')
+    [IO.Directory]::CreateDirectory($portable) | Out-Null
+    Assert-Failure -Message 'Expected unsafe destination rejection.' -ExpectedError 'Unsafe package recovery destination' -Action { Repair-PackagePromotion -OutputDirectory $output }
+    if (-not [IO.File]::Exists($setup) -or -not [IO.File]::Exists($statePath)) { throw 'Unsafe recovery changed the first output or journal.' }
+    [IO.Directory]::Delete($portable)
     Repair-PackagePromotion -OutputDirectory $output
     if ((Test-Path -LiteralPath $setup) -or (Test-Path -LiteralPath $portable)) { throw 'Failed first publication left final output behind.' }
     New-PackageArtifactPair -OutputDirectory $output -PublishDirectory $publish -Version '1.0.2' -BuildSetup $build

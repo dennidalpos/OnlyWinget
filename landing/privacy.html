@@ -113,10 +113,10 @@
     <!-- Header & Navigation -->
     <header>
         <div class="container nav-wrapper">
-            <div class="logo-container" onclick="window.location.href='index.html'" style="cursor: pointer;">
-                <img class="logo-img" src="assets/logo.png" alt="OnlyWinget Logo">
+            <a class="logo-container" href="index.html">
+                <img class="logo-img" src="assets/logo.png" alt="">
                 <span class="logo-text">OnlyWinget</span>
-            </div>
+            </a>
             <div class="nav-controls">
                 <button class="lang-switch" id="langBtn" onclick="toggleLanguage()">
                     <i class="fa-solid fa-globe"></i> <span id="langLabel">Italiano</span>
@@ -240,6 +240,7 @@
         function toggleLanguage() {
             currentLang = currentLang === 'en' ? 'it' : 'en';
             document.getElementById('langLabel').textContent = currentLang === 'en' ? 'Italiano' : 'English';
+            document.documentElement.lang = currentLang;
             document.title = translations[currentLang].titleTag;
             
             document.querySelectorAll('[data-i18n]').forEach(el => {

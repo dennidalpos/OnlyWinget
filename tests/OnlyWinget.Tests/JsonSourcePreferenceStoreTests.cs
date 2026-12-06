@@ -8,6 +8,7 @@ public sealed class JsonSourcePreferenceStoreTests
     [Theory]
     [InlineData("{not-json")]
     [InlineData("null")]
+    [InlineData("{\"schemaVersion\":2,\"SchemaVersion\":1,\"disabledSources\":[]}")]
     [InlineData("{\"schemaVersion\":2,\"disabledSources\":[\"winget\"],\"defaultSourcesConfigured\":true}")]
     [InlineData("{\"schemaVersion\":1}")]
     [InlineData("{\"schemaVersion\":1,\"disabledSources\":[null]}")]

@@ -187,6 +187,21 @@ function Assert-RepositoryPathInAllowedRoot {
 
     foreach ($allowedRoot in $AllowedRoots) {
         if (Test-IsSameOrChildPath -Path $fullPath -ParentPath $allowedRoot) {
+            # A lexical child can still point outside the checkout through a junction.
+            $current = $fullRepositoryRoot
+            foreach ($part in $fullPath.Substring($fullRepositoryRoot.Length + 1).Split([IO.Path]::DirectorySeparatorChar)) {
+                $current = [IO.Path]::Combine($current, $part)
+                try {
+                    $attributes = [IO.File]::GetAttributes($current)
+                } catch [IO.FileNotFoundException] {
+                    break
+                } catch [IO.DirectoryNotFoundException] {
+                    break
+                }
+                if ($attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    throw "$Description refused a reparse point: $current"
+                }
+            }
             return $fullPath
         }
     }

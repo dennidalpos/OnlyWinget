@@ -13,7 +13,7 @@ function Remove-PackageRecovery {
         $path = Join-Path $Directory $name
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
     }
-    Remove-Item -LiteralPath $Directory -ErrorAction Stop
+    [IO.Directory]::Delete($Directory)
 }
 
 function Repair-PackagePromotion {
@@ -28,6 +28,7 @@ function Repair-PackagePromotion {
     if (Test-Path -LiteralPath $statePath) {
         $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
         if ($state.Version -ne 1 -or $state.Files.Count -ne 2 -or
+            $state.Files[0].Name -isnot [string] -or $state.Files[1].Name -isnot [string] -or
             $state.Files[0].Name -notmatch '^OnlyWinget-(1\.0\.\d+)-setup\.exe$' -or
             $state.Files[1].Name -ne ('OnlyWinget-' + $Matches[1] + '-portable-x64.zip')) {
             throw 'Invalid package recovery journal; preserved for inspection.'
@@ -37,6 +38,13 @@ function Repair-PackagePromotion {
         for ($i = 0; $i -lt 2; $i++) {
             $entry = $state.Files[$i]
             if ($entry.Previous -isnot [bool]) { throw 'Invalid package recovery ownership.' }
+            $destination = Join-Path $OutputDirectory $entry.Name
+            if (Test-Path -LiteralPath $destination) {
+                $item = Get-Item -LiteralPath $destination -Force
+                if ($item.PSIsContainer -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    throw "Unsafe package recovery destination: $destination"
+                }
+            }
             if ($entry.Previous) {
                 $backup = Join-Path $directory ($slots[$i] + '.previous')
                 if (-not (Test-Path -LiteralPath $backup) -or (Get-FileHash -LiteralPath $backup).Hash -ne $entry.Hash) {
@@ -74,6 +82,10 @@ function Initialize-PackagePromotion {
         $previous = Test-Path -LiteralPath $destination
         $hash = $null
         if ($previous) {
+            $item = Get-Item -LiteralPath $destination -Force
+            if ($item.PSIsContainer -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Unsafe package destination: $destination"
+            }
             $backup = Join-Path $directory ($slots[$i] + '.previous')
             [IO.File]::Copy($destination, $backup)
             $stream = [IO.File]::Open($backup, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)

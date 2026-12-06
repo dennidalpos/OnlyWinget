@@ -42,6 +42,10 @@ pwsh -File .\scripts\run.ps1 -Task Dev -Configuration Release -NoRestore -NonInt
 
 Set `ONLYWINGET_SKIP_AUTO_INSTALL=1` to fail instead of installing missing prerequisites. GitHub Actions are disabled: use the local scripts ([script reference](scripts/README.md), [operations](docs/operations.md)).
 
+## Support
+
+For a reproducible bug, [open an issue](https://github.com/dennidalpos/OnlyWinget/issues) with the app and Windows versions, the steps you took, the expected result and the error message. Remove personal data, private source URLs and credentials from logs or screenshots. Report vulnerabilities through [the security policy](SECURITY.md).
+
 ## Documentation and security
 
 [User guide](docs/user-guide.md) ([Italiano](docs/user-guide.it.md)) · [Architecture](docs/architecture.md) · [Release checks](docs/release.md) · [Security policy](SECURITY.md) · [License](LICENSE) (proprietary; credits in [CREDITS.md](CREDITS.md)).

@@ -1,5 +1,6 @@
 using Microsoft.UI;
 using Microsoft.Windows.Storage.Pickers;
+using OnlyWinget.Infrastructure.Storage;
 
 namespace OnlyWinget.Services;
 
@@ -43,7 +44,7 @@ internal sealed class FilePickerService : IFilePickerService
             return false;
         }
 
-        await File.WriteAllTextAsync(result.Path, content, cancellationToken);
+        await AtomicFile.WriteTextAsync(result.Path, content, cancellationToken);
         return true;
     }
 }

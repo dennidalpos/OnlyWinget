@@ -23,6 +23,9 @@ $projectPath = Join-Path $repoRoot 'src/OnlyWinget/OnlyWinget.csproj'
 $artifactsPath = Get-OutputRoot -RepositoryRoot $repoRoot
 $stagingRoot = Join-Path $artifactsPath 'installer'
 $setupOutputDir = Join-Path $artifactsPath "dist/OnlyWinget/$Configuration"
+foreach ($path in @($setupOutputDir, (Join-Path $artifactsPath '.package.lock'))) {
+    $null = Assert-RepositoryPathInAllowedRoot $path $repoRoot @($artifactsPath)
+}
 
 function Get-ProjectVersion {
     [xml]$projectXml = Get-Content -Path $projectPath

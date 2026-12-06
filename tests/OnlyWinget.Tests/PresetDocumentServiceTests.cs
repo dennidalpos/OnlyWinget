@@ -6,6 +6,17 @@ namespace OnlyWinget.Tests;
 
 public sealed class PresetDocumentServiceTests
 {
+    [Theory]
+    [InlineData("id")]
+    [InlineData("ID")]
+    public void ImportRejectsAmbiguousPackageIdentity(string duplicate)
+    {
+        var json = """
+            {"format":"onlywinget.preset.v1","preset":{"name":"Example","packages":[{"id":"Vendor.First","SECOND":"Vendor.Other"}]}}
+            """.Replace("SECOND", duplicate, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => new PresetDocumentService().Import(json));
+    }
+
     [Fact]
     public void ExportAndImportRoundTripCurrentOnlyWingetFormat()
     {

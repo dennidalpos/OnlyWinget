@@ -8,7 +8,8 @@ public sealed class PresetDocumentService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        WriteIndented = true
+        WriteIndented = true,
+        AllowDuplicateProperties = false
     };
 
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "OnlyWingetPresetDocument is a known DTO type.")]

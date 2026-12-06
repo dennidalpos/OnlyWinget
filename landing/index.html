@@ -15,10 +15,10 @@
     <!-- Header & Navigation -->
     <header>
         <div class="container nav-wrapper">
-            <div class="logo-container" onclick="window.location.reload()" style="cursor: pointer;">
-                <img class="logo-img" src="assets/logo.png" alt="OnlyWinget Logo">
+            <a class="logo-container" href="index.html">
+                <img class="logo-img" src="assets/logo.png" alt="">
                 <span class="logo-text">OnlyWinget</span>
-            </div>
+            </a>
             <div class="nav-controls">
                 <button class="lang-switch" id="langBtn" onclick="toggleLanguage()">
                     <i class="fa-solid fa-globe"></i> <span id="langLabel">Italiano</span>
@@ -42,10 +42,10 @@
                 <div class="bullet-item"><i class="fa-solid fa-circle-check"></i> <span data-i18n="b3">No OnlyWinget account required</span></div>
             </div>
             <div class="hero-ctas">
-                <a href="build/OnlyWinget-1.0.3-setup.exe" class="btn btn-primary" id="cta-download" data-i18n="download">
+                <a href="build/OnlyWinget-1.0.4-setup.exe" class="btn btn-primary" id="cta-download" data-i18n="download">
                     <i class="fa-solid fa-download" style="margin-right: 8px;"></i> Download OnlyWinget
                 </a>
-                <a href="build/OnlyWinget-1.0.3-portable-x64.zip" class="btn btn-secondary-download" id="cta-portable" data-i18n="downloadPortable">
+                <a href="build/OnlyWinget-1.0.4-portable-x64.zip" class="btn btn-secondary-download" id="cta-portable" data-i18n="downloadPortable">
                     <i class="fa-solid fa-file-zipper" style="margin-right: 8px;"></i> Portable Version (.zip)
                 </a>
             </div>
@@ -132,10 +132,10 @@
 
             <!-- Gallery Tabs -->
             <div class="gallery-tabs">
-                <button class="tab-btn active" onclick="switchTab('home', this)" data-i18n="tabHome">Overview</button>
-                <button class="tab-btn" onclick="switchTab('presets', this)" data-i18n="tabPresets">App Lists</button>
-                <button class="tab-btn" onclick="switchTab('search', this)" data-i18n="tabSearch">App Search</button>
-                <button class="tab-btn" onclick="switchTab('updates', this)" data-i18n="tabUpdates">Updates</button>
+                <button class="tab-btn active" aria-pressed="true" onclick="switchTab('home', this)" data-i18n="tabHome">Overview</button>
+                <button class="tab-btn" aria-pressed="false" onclick="switchTab('presets', this)" data-i18n="tabPresets">App Lists</button>
+                <button class="tab-btn" aria-pressed="false" onclick="switchTab('search', this)" data-i18n="tabSearch">App Search</button>
+                <button class="tab-btn" aria-pressed="false" onclick="switchTab('updates', this)" data-i18n="tabUpdates">Updates</button>
             </div>
 
             <!-- Two-Column Interactive Layout -->
@@ -163,20 +163,20 @@
                         </div>
                         <div class="mockup-body">
                             <!-- Overview / Home Images -->
-                            <img id="img-home-1" class="gallery-img" src="assets/gallery/01-home.png" alt="Home Dashboard Overview">
-                            <img id="img-home-2" class="gallery-img" src="assets/gallery/07-activity.png" alt="Activity History">
-                            <img id="img-home-3" class="gallery-img" src="assets/gallery/08-settings.png" alt="Application Settings">
+                            <img id="img-home-1" class="gallery-img" data-it-alt="Panoramica Home" src="assets/gallery/01-home.png" alt="Home Dashboard Overview">
+                            <img id="img-home-2" class="gallery-img" data-it-alt="Cronologia delle attività" src="assets/gallery/07-activity.png" alt="Activity History">
+                            <img id="img-home-3" class="gallery-img" data-it-alt="Impostazioni" src="assets/gallery/08-settings.png" alt="Application Settings">
 
                             <!-- Presets Images -->
-                            <img id="img-presets-1" class="gallery-img" src="assets/gallery/02-packages-presets.png" alt="App Lists and Presets">
-                            <img id="img-presets-2" class="gallery-img" src="assets/gallery/06-sources.png" alt="Software Sources">
+                            <img id="img-presets-1" class="gallery-img" data-it-alt="Liste di app e preset" src="assets/gallery/02-packages-presets.png" alt="App Lists and Presets">
+                            <img id="img-presets-2" class="gallery-img" data-it-alt="Sorgenti software" src="assets/gallery/06-sources.png" alt="Software Sources">
                             
                             <!-- Search Images -->
-                            <img id="img-search-1" class="gallery-img" src="assets/gallery/03-packages-search.png" alt="Official App Search">
+                            <img id="img-search-1" class="gallery-img" data-it-alt="Ricerca di applicazioni" src="assets/gallery/03-packages-search.png" alt="Official App Search">
                             
                             <!-- Updates Images -->
-                            <img id="img-updates-1" class="gallery-img" src="assets/gallery/04-updates-winget.png" alt="Application Updates">
-                            <img id="img-updates-2" class="gallery-img" src="assets/gallery/05-updates-windows.png" alt="Windows Update">
+                            <img id="img-updates-1" class="gallery-img" data-it-alt="Aggiornamenti delle app" src="assets/gallery/04-updates-winget.png" alt="Application Updates">
+                            <img id="img-updates-2" class="gallery-img" data-it-alt="Windows Update" src="assets/gallery/05-updates-windows.png" alt="Windows Update">
                         </div>
                     </div>
                 </div>
@@ -350,6 +350,7 @@
             document.getElementById('langLabel').textContent = currentLang === 'en' ? 'Italiano' : 'English';
             
             // Update page title
+            document.documentElement.lang = currentLang;
             document.title = translations[currentLang].titleTag;
 
             // Translate all elements with data-i18n attribute
@@ -360,6 +361,11 @@
                 }
             });
 
+            document.querySelectorAll('.gallery-img').forEach(img => {
+                img.dataset.enAlt ??= img.alt;
+                img.alt = currentLang === 'it' ? img.dataset.itAlt : img.dataset.enAlt;
+            });
+
             // Re-render steps to apply translations
             renderSteps();
         }
@@ -368,12 +374,10 @@
             activeTab = tabId;
             activeStep = 1;
             
-            // Remove active class from all buttons
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            // Add active class to clicked button
-            if (buttonEl) {
-                buttonEl.classList.add('active');
-            }
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn === buttonEl);
+                btn.setAttribute('aria-pressed', btn === buttonEl);
+            });
 
             renderSteps();
             updateGalleryImage();
@@ -382,12 +386,11 @@
         function selectStep(stepNum) {
             activeStep = stepNum;
             
-            // Toggle active class in UI
-            document.querySelectorAll('.step-item').forEach(item => item.classList.remove('active'));
-            const clickedItem = document.getElementById(`step-${activeTab}-${stepNum}`);
-            if (clickedItem) {
-                clickedItem.classList.add('active');
-            }
+            document.querySelectorAll('.step-item').forEach((button, index) => {
+                const selected = index + 1 === activeStep;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-pressed', selected);
+            });
 
             updateGalleryImage();
         }
@@ -400,17 +403,20 @@
             currentSteps.forEach((stepText, idx) => {
                 const stepNum = idx + 1;
                 const li = document.createElement('li');
-                li.id = `step-${activeTab}-${stepNum}`;
-                li.className = `step-item ${stepNum === activeStep ? 'active' : ''}`;
-                li.setAttribute('onclick', `selectStep(${stepNum})`);
-                
-                li.innerHTML = `
-                    <div class="step-badge">${stepNum}</div>
-                    <div class="step-content">
-                        <p class="step-text">${stepText}</p>
-                    </div>
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.id = `step-${activeTab}-${stepNum}`;
+                button.className = 'step-item';
+                button.classList.toggle('active', stepNum === activeStep);
+                button.setAttribute('aria-pressed', stepNum === activeStep);
+                button.setAttribute('aria-controls', `img-${activeTab}-${stepNum}`);
+                button.addEventListener('click', () => selectStep(stepNum));
+                button.innerHTML = `
+                    <span class="step-badge">${stepNum}</span>
+                    <span class="step-content step-text"></span>
                 `;
-                
+                button.querySelector('.step-text').textContent = stepText;
+                li.appendChild(button);
                 stepsList.appendChild(li);
             });
         }
