@@ -25,40 +25,40 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`Microsoft.EntityFrameworkCore.Relational`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Relational/10.0.15) | 10.0.15 | MIT | Transitive app |
 | [`Microsoft.EntityFrameworkCore.Sqlite`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite/10.0.15) | 10.0.15 | MIT | Direct app |
 | [`Microsoft.EntityFrameworkCore.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite.Core/10.0.15) | 10.0.15 | MIT | Transitive app |
-| [`Microsoft.Extensions.Caching.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Abstractions/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Caching.Memory`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory/11.0.0) | 11.0.0 | MIT | Direct app |
-| [`Microsoft.Extensions.Configuration`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions/11.0.0) | 11.0.0 | MIT | Transitive app |
+| [`Microsoft.Extensions.Caching.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Caching.Memory`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory/11.0.1) | 11.0.1 | MIT | Direct app |
+| [`Microsoft.Extensions.Configuration`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Configuration.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions/10.0.15) | 10.0.15 | MIT | Build/test graph |
-| [`Microsoft.Extensions.Configuration.Binder`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Binder/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.CommandLine`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.CommandLine/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.EnvironmentVariables`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.EnvironmentVariables/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.FileExtensions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.FileExtensions/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.Json`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Json/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.UserSecrets`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.UserSecrets/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.DependencyInjection`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/11.0.0) | 11.0.0 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.Binder`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Binder/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.CommandLine`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.CommandLine/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.EnvironmentVariables`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.EnvironmentVariables/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.FileExtensions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.FileExtensions/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.Json`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Json/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Configuration.UserSecrets`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.UserSecrets/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.DependencyInjection`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.DependencyInjection`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/10.0.15) | 10.0.15 | MIT | Build/test graph |
-| [`Microsoft.Extensions.DependencyInjection.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection.Abstractions/11.0.0) | 11.0.0 | MIT | Transitive app |
+| [`Microsoft.Extensions.DependencyInjection.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.DependencyModel`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyModel/10.0.15) | 10.0.15 | MIT | Transitive app |
-| [`Microsoft.Extensions.Diagnostics`](https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Diagnostics.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics.Abstractions/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.FileProviders.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Abstractions/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.FileProviders.Physical`](https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Physical/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.FileSystemGlobbing`](https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Hosting`](https://www.nuget.org/packages/Microsoft.Extensions.Hosting/11.0.0) | 11.0.0 | MIT | Direct app |
-| [`Microsoft.Extensions.Hosting.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Hosting.Abstractions/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Logging`](https://www.nuget.org/packages/Microsoft.Extensions.Logging/11.0.0) | 11.0.0 | MIT | Transitive app |
+| [`Microsoft.Extensions.Diagnostics`](https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Diagnostics.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.FileProviders.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.FileProviders.Physical`](https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Physical/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.FileSystemGlobbing`](https://www.nuget.org/packages/Microsoft.Extensions.FileSystemGlobbing/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Hosting`](https://www.nuget.org/packages/Microsoft.Extensions.Hosting/11.0.1) | 11.0.1 | MIT | Direct app |
+| [`Microsoft.Extensions.Hosting.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Hosting.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Logging`](https://www.nuget.org/packages/Microsoft.Extensions.Logging/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Logging`](https://www.nuget.org/packages/Microsoft.Extensions.Logging/10.0.15) | 10.0.15 | MIT | Build/test graph |
-| [`Microsoft.Extensions.Logging.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions/11.0.0) | 11.0.0 | MIT | Direct app |
-| [`Microsoft.Extensions.Logging.Configuration`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Configuration/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Logging.Console`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Console/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Logging.Debug`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Debug/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Logging.EventLog`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.EventLog/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Logging.EventSource`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.EventSource/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Options`](https://www.nuget.org/packages/Microsoft.Extensions.Options/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Options.ConfigurationExtensions`](https://www.nuget.org/packages/Microsoft.Extensions.Options.ConfigurationExtensions/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.Extensions.Primitives`](https://www.nuget.org/packages/Microsoft.Extensions.Primitives/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`Microsoft.NET.ILLink.Tasks`](https://www.nuget.org/packages/Microsoft.NET.ILLink.Tasks/10.0.15) | 10.0.15 | MIT | Build/test graph |
+| [`Microsoft.Extensions.Logging.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions/11.0.1) | 11.0.1 | MIT | Direct app |
+| [`Microsoft.Extensions.Logging.Configuration`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Configuration/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Logging.Console`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Console/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Logging.Debug`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Debug/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Logging.EventLog`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.EventLog/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Logging.EventSource`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.EventSource/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Options`](https://www.nuget.org/packages/Microsoft.Extensions.Options/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Options.ConfigurationExtensions`](https://www.nuget.org/packages/Microsoft.Extensions.Options.ConfigurationExtensions/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.Extensions.Primitives`](https://www.nuget.org/packages/Microsoft.Extensions.Primitives/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`Microsoft.NET.ILLink.Tasks`](https://www.nuget.org/packages/Microsoft.NET.ILLink.Tasks/10.0.16) | 10.0.16 | MIT | Build/test graph |
 | [`Microsoft.NET.Test.Sdk`](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.12.0) | 18.12.0 | MIT | Direct test |
 | [`Microsoft.TestPlatform.ObjectModel`](https://www.nuget.org/packages/Microsoft.TestPlatform.ObjectModel/18.12.0) | 18.12.0 | MIT | Build/test graph |
 | [`Microsoft.TestPlatform.TestHost`](https://www.nuget.org/packages/Microsoft.TestPlatform.TestHost/18.12.0) | 18.12.0 | MIT | Build/test graph |
@@ -85,12 +85,12 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`SQLitePCLRaw.config.e_sqlite3`](https://www.nuget.org/packages/SQLitePCLRaw.config.e_sqlite3/3.0.5) | 3.0.5 | Apache-2.0 | Transitive app |
 | [`SQLitePCLRaw.core`](https://www.nuget.org/packages/SQLitePCLRaw.core/3.0.5) | 3.0.5 | Apache-2.0 | Transitive app |
 | [`SQLitePCLRaw.provider.e_sqlite3`](https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/3.0.5) | 3.0.5 | Apache-2.0 | Transitive app |
-| [`System.Diagnostics.DiagnosticSource`](https://www.nuget.org/packages/System.Diagnostics.DiagnosticSource/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`System.Diagnostics.EventLog`](https://www.nuget.org/packages/System.Diagnostics.EventLog/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`System.IO.Pipelines`](https://www.nuget.org/packages/System.IO.Pipelines/11.0.0) | 11.0.0 | MIT | Transitive app |
+| [`System.Diagnostics.DiagnosticSource`](https://www.nuget.org/packages/System.Diagnostics.DiagnosticSource/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`System.Diagnostics.EventLog`](https://www.nuget.org/packages/System.Diagnostics.EventLog/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`System.IO.Pipelines`](https://www.nuget.org/packages/System.IO.Pipelines/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`System.Numerics.Tensors`](https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0) | 9.0.0 | MIT | Transitive app |
-| [`System.Text.Encodings.Web`](https://www.nuget.org/packages/System.Text.Encodings.Web/11.0.0) | 11.0.0 | MIT | Transitive app |
-| [`System.Text.Json`](https://www.nuget.org/packages/System.Text.Json/11.0.0) | 11.0.0 | MIT | Transitive app |
+| [`System.Text.Encodings.Web`](https://www.nuget.org/packages/System.Text.Encodings.Web/11.0.1) | 11.0.1 | MIT | Transitive app |
+| [`System.Text.Json`](https://www.nuget.org/packages/System.Text.Json/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`xunit`](https://www.nuget.org/packages/xunit/2.9.3) | 2.9.3 | Apache-2.0 | Direct test |
 | [`xunit.abstractions`](https://www.nuget.org/packages/xunit.abstractions/2.0.3) | 2.0.3 | Apache-2.0 (legacy license URL) | Build/test graph |
 | [`xunit.analyzers`](https://www.nuget.org/packages/xunit.analyzers/1.18.0) | 1.18.0 | Apache-2.0 | Build/test graph |
@@ -104,7 +104,7 @@ The 83 package/version pairs below come from the locked project graphs and the x
 
 | Component | Observed version or source | Terms and evidence |
 | --- | --- | --- |
-| .NET runtime for Windows x64 | 10.0.15 | MIT, with third-party notices in the [runtime pack](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.15) |
+| .NET runtime for Windows x64 | 10.0.16 | MIT, with third-party notices in the [runtime pack](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.16) |
 | Windows SDK .NET projection pack | 10.0.17763.57 | [Microsoft Windows SDK terms](https://aka.ms/WinSDKLicenseURL), declared by the [projection pack](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.17763.57) |
 | ONNX Runtime | Native DLL reports 1.28.3.20261013.1.1b92d6e | Brought in by [Microsoft Windows ML](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96). Use the Microsoft package terms and accompanying third-party notices for this build. |
 | NSIS and LZMA | 3.13, `SetCompressor /SOLID lzma` | [zlib/libpng and CPL-1.0](https://nsis.sourceforge.io/License), by component |
@@ -117,7 +117,7 @@ WinGet and Windows Update are host services. OnlyWinget calls them on the user's
 
 When dependencies, runtime packs or bundled assets change, review the project references, lockfiles, package license files and the new x64 publish output. Update the versions and terms here. Record package notices and licenses for any new native files and check the exact setup and ZIP during [release verification](docs/release.md#artifact).
 
-Supplemental source texts come from the package-declared Windows SDK license URL, the .NET 10.0.15 runtime pack and the source revisions below.
+Supplemental source texts come from the package-declared Windows SDK license URL, the .NET 10.0.16 runtime pack and the source revisions below.
 
 | Supplemental text | Source revision |
 | --- | --- |

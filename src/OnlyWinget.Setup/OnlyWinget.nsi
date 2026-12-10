@@ -65,7 +65,10 @@ OutFile "${OUT_FILE}"
 !insertmacro MULTIUSER_PAGE_INSTALLMODE
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\OnlyWinget.exe"
+; The installer may be elevated and a direct launch would inherit it, which makes WinGet refuse per-user
+; packages. Explorer starts the app with the desktop user's normal rights.
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchUnelevated
 !define MUI_FINISHPAGE_RUN_TEXT "Avvia OnlyWinget / Launch OnlyWinget"
 !insertmacro MUI_PAGE_FINISH
 
@@ -78,6 +81,10 @@ OutFile "${OUT_FILE}"
 
 LangString UnsupportedOs ${LANG_ITALIAN} "OnlyWinget richiede Windows 10 versione 1809 (build 17763) o successiva a 64 bit."
 LangString UnsupportedOs ${LANG_ENGLISH} "OnlyWinget requires 64-bit Windows 10 version 1809 (build 17763) or later."
+
+Function LaunchUnelevated
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\OnlyWinget.exe"'
+FunctionEnd
 
 Function .onInit
   ; Self-contained x64 build: refuse early instead of installing an app that cannot start.

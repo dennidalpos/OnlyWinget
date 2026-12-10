@@ -91,11 +91,17 @@ public sealed class WingetPackageResolver(
         var matches = tableParser.Parse(result.StandardOutput).Where(row =>
             WingetOutputHelpers.TryGet(row, "Id", out var id) &&
             string.Equals(id.Trim(), package.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length != 1 || !WingetOutputHelpers.TryGet(matches[0], "Version", out var version) || string.IsNullOrWhiteSpace(version))
+        // One id can cover several Add/Remove Programs entries (SDK and targeting packs); they only prove
+        // an installed version when all of them report the same one.
+        var versions = matches
+            .Select(row => WingetOutputHelpers.TryGet(row, "Version", out var value) ? value.Trim() : string.Empty)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (versions.Length != 1 || versions[0].Length == 0)
         {
             throw new InvalidOperationException($"WinGet did not return one readable installed match for '{package.Id}'.");
         }
-        return new PackageInstalledStatus(true, version.Trim());
+        return new PackageInstalledStatus(true, versions[0]);
     }
 
     private static void ValidatePackage(PackageIdentity package)

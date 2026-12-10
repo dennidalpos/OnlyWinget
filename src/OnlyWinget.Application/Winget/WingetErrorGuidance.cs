@@ -33,6 +33,10 @@ public static class WingetErrorGuidance
             "The download did not match its checksum. Try again later or install from the vendor site.", localize),
         WingetErrorKind.StoreUnavailable => Localize("WingetGuidance_StoreUnavailable",
             "The Microsoft Store package is not available for this account or region.", localize),
+        WingetErrorKind.AdminContextProhibited => Localize("WingetGuidance_AdminContextProhibited",
+            "This package installs for the current user only. Close OnlyWinget and start it without administrator rights.", localize),
+        WingetErrorKind.InstallerFailed => Localize("WingetGuidance_InstallerFailed",
+            "The package installer failed. Close the application and try again, or use the vendor's installer.", localize),
         _ => null
     };
 

@@ -33,7 +33,9 @@ public sealed class ProcessExternalProcessRunner : IExternalProcessRunner
         var fileName = OperatingSystem.IsWindows() && !Path.HasExtension(command) ? command + ".exe" : command;
         foreach (var entry in (searchPath ?? string.Empty).Split(Path.PathSeparator))
         {
-            var directory = entry.Trim().Trim('"');
+            // A user PATH stored as REG_SZ reaches the process with %USERPROFILE% still unexpanded, which
+            // would hide the WindowsApps folder that holds winget.
+            var directory = Environment.ExpandEnvironmentVariables(entry.Trim().Trim('"'));
             if (!Path.IsPathFullyQualified(directory)) continue;
             var candidate = Path.Combine(directory, fileName);
             if (File.Exists(candidate)) return candidate;

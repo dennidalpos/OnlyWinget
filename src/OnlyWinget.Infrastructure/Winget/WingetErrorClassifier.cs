@@ -9,6 +9,7 @@ public sealed class WingetErrorClassifier
     {
         [unchecked((int)0x8A150002)] = WingetErrorKind.Unknown, // Invalid CLI arguments.
         [unchecked((int)0x8A150005)] = WingetErrorKind.Cancelled, // Ctrl signal.
+        [unchecked((int)0x8A150006)] = WingetErrorKind.InstallerFailed, // ShellExecute install failed.
         [unchecked((int)0x8A15000F)] = WingetErrorKind.SourceUnavailable, // Missing source data.
         [unchecked((int)0x8A150011)] = WingetErrorKind.HashMismatch,
         [unchecked((int)0x8A150012)] = WingetErrorKind.SourceUnavailable, // Unknown source name.
@@ -27,6 +28,7 @@ public sealed class WingetErrorClassifier
         [unchecked((int)0x8A150115)] = WingetErrorKind.Unknown, // Custom installer error.
         // Codes below were verified with `winget error <code>`.
         [unchecked((int)0x8A150010)] = WingetErrorKind.NoApplicableInstaller,
+        [unchecked((int)0x8A15007D)] = WingetErrorKind.AdminContextProhibited,
         [unchecked((int)0x8A15008E)] = WingetErrorKind.InstallTechnologyMismatch,
         [unchecked((int)0x8A15003A)] = WingetErrorKind.PolicyBlocked,
         [unchecked((int)0x8A150061)] = WingetErrorKind.AlreadyInstalled,

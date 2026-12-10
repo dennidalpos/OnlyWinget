@@ -58,6 +58,12 @@ public sealed class WingetUpdateLoader(
             .ToArray();
         if (missingColumns.Length > 0)
         {
+            // A source can print notices (first-use agreements) before saying there is nothing to update.
+            if (table.Columns.Count == 0 && OutputLines(rawOutput).Any(IsEmptyResultLine))
+            {
+                return WingetOperationOutcome<PackageUpdate>.Success([], rawOutput);
+            }
+
             return InvalidOutput($"WinGet upgrade output is missing a table with the required columns: {string.Join(", ", missingColumns)}.", rawOutput);
         }
 
@@ -96,18 +102,23 @@ public sealed class WingetUpdateLoader(
 
     private static bool HasNoUpdates(string output)
     {
-        var lines = output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => line is not ("-" or "\\" or "|" or "/")).ToArray();
+        var lines = OutputLines(output);
         return lines.Length > 0 && lines.All(IsNoUpdateLine);
     }
 
+    private static string[] OutputLines(string output) =>
+        output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line is not ("-" or "\\" or "|" or "/")).ToArray();
+
+    private static bool IsEmptyResultLine(string line) => line.TrimEnd('.').ToUpperInvariant() is
+        "NO PACKAGES NEED AN UPDATE" or "NO AVAILABLE UPGRADE FOUND" or "NO APPLICABLE UPDATE FOUND" or
+        "NO INSTALLED PACKAGE FOUND MATCHING INPUT CRITERIA" or
+        "NON È STATO TROVATO ALCUN PACCHETTO INSTALLATO CORRISPONDENTE AI CRITERI DI INPUT" or
+        "NON SONO STATI TROVATI AGGIORNAMENTI DISPONIBILI" or "NON È STATO TROVATO ALCUN AGGIORNAMENTO APPLICABILE";
+
     private static bool IsNoUpdateLine(string line)
     {
-        var isEmptyResult = line.TrimEnd('.').ToUpperInvariant() is
-            "NO PACKAGES NEED AN UPDATE" or "NO AVAILABLE UPGRADE FOUND" or "NO APPLICABLE UPDATE FOUND" or
-            "NO INSTALLED PACKAGE FOUND MATCHING INPUT CRITERIA" or
-            "NON È STATO TROVATO ALCUN PACCHETTO INSTALLATO CORRISPONDENTE AI CRITERI DI INPUT" or
-            "NON SONO STATI TROVATI AGGIORNAMENTI DISPONIBILI" or "NON È STATO TROVATO ALCUN AGGIORNAMENTO APPLICABILE";
+        var isEmptyResult = IsEmptyResultLine(line);
         var isSkippedPackageSummary = char.IsAsciiDigit(line[0]) &&
             (line.Contains("--include-unknown", StringComparison.Ordinal) ||
              line.Contains("--include-pinned", StringComparison.Ordinal));

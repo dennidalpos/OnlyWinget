@@ -110,6 +110,8 @@ Open logs instead shows diagnostic messages with filter/copy/export/clear. Clear
 
 Choose system/English/Italian language and system/light/dark theme, confirmations, diagnostics and log level. Preferences include continuing after an error and installer-hash bypass. **WinGet retries** allows zero to three extra attempts per package for transient failures and defaults to one. Packages with unknown installed versions and pinned packages are excluded by default. Enable their respective settings and scan again to include them where supported by WinGet. Changes save automatically. Hash bypass changes WinGet verification and is off by default. Restore defaults asks for confirmation and saves the initial values again.
 
+Hash bypass works only after an administrator runs `winget settings --enable InstallerHashOverride`; until then WinGet rejects the switch and OnlyWinget continues with hash validation. Per-user packages cannot be installed or upgraded while OnlyWinget runs as administrator: start it normally.
+
 ## Local data and help
 
 By default both installed and portable distributions store data in LocalAppData/OnlyWinget: onlywinget.db, settings.json, source-preferences-v1.json and logs. Logs rotate at 10 MiB with at most 14 recognized files/140 MiB after successful writes.

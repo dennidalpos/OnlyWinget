@@ -41,6 +41,16 @@ public sealed class FileAndProcessSafetyTests
             Assert.Null(ProcessExternalProcessRunner.ResolveExecutable(Path.Combine(".", name), directory.FullName));
             Assert.Equal(path, ProcessExternalProcessRunner.ResolveExecutable(name, directory.FullName));
             Assert.Equal(path, ProcessExternalProcessRunner.ResolveExecutable(path, null));
+
+            Environment.SetEnvironmentVariable("ONLYWINGET_TEST_DIR", directory.FullName);
+            try
+            {
+                Assert.Equal(path, ProcessExternalProcessRunner.ResolveExecutable(name, "%ONLYWINGET_TEST_DIR%"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("ONLYWINGET_TEST_DIR", null);
+            }
         }
         finally
         {

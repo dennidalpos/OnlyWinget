@@ -150,6 +150,8 @@ Apri **Impostazioni** per scegliere lingua di sistema/inglese/italiano e tema di
 
 Le modifiche si salvano automaticamente. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. Ripristina predefiniti richiede conferma e salva nuovamente i valori iniziali.
 
+Il bypass hash funziona solo dopo che un amministratore ha eseguito `winget settings --enable InstallerHashOverride`; fino ad allora WinGet rifiuta l'opzione e OnlyWinget prosegue con la verifica dell'hash. I pacchetti per singolo utente non si possono installare o aggiornare mentre OnlyWinget è eseguito come amministratore: avvialo normalmente.
+
 ```mermaid
 flowchart LR
     Settings["Apri Impostazioni"] --> Change["Modifica una preferenza"]

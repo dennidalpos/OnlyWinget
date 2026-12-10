@@ -49,7 +49,13 @@ public enum WingetErrorKind
     RebootRequiredFirst,
 
     /// <summary>The newer version uses a different installer technology than the installed one (0x8A15008E).</summary>
-    InstallTechnologyMismatch
+    InstallTechnologyMismatch,
+
+    /// <summary>A per-user package cannot be changed while running as administrator (0x8A15007D).</summary>
+    AdminContextProhibited,
+
+    /// <summary>The package installer could not be run or did not complete (0x8A150006).</summary>
+    InstallerFailed
 }
 
 public static class WingetErrorKindExtensions

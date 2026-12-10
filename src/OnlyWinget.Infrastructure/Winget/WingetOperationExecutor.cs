@@ -13,6 +13,8 @@ public sealed class WingetOperationExecutor(
     TimeSpan? retryDelay = null,
     ILogger<WingetOperationExecutor>? logger = null) : IOperationExecutor
 {
+    private const int InvalidCommandLineArguments = unchecked((int)0x8A150002);
+
     public async Task<OperationExecutionSummary> ExecuteAsync(
         OperationPlan plan,
         CancellationToken cancellationToken,
@@ -24,6 +26,7 @@ public sealed class WingetOperationExecutor(
         ArgumentNullException.ThrowIfNull(plan);
 
         var results = new List<OperationExecutionResult>();
+        var useHashBypass = bypassHashValidation;
         var attemptCount = 0;
         WingetCommandResult? commandResult = null;
         try
@@ -84,11 +87,29 @@ public sealed class WingetOperationExecutor(
                     {
                         commandResult = await commandRunner.RunAsync(
                                 "winget",
-                                commandBuilder.Build(selection, bypassHashValidation),
+                                commandBuilder.Build(selection, useHashBypass),
                                 cancellationToken,
                                 commandProgress,
                                 global::System.TimeSpan.FromMinutes(30))
                             .ConfigureAwait(false);
+
+                        // WinGet rejects --ignore-security-hash as an invalid argument until an administrator enables
+                        // InstallerHashOverride. Run with the hash check instead of failing every package.
+                        if (useHashBypass
+                            && selection.Action != PackageAction.Uninstall
+                            && commandResult.ExitCode == InvalidCommandLineArguments)
+                        {
+                            useHashBypass = false;
+                            logger?.LogWarning(
+                                "winget rejected --ignore-security-hash (InstallerHashOverride is not enabled); continuing with hash validation.");
+                            commandResult = await commandRunner.RunAsync(
+                                    "winget",
+                                    commandBuilder.Build(selection, bypassHashValidation: false),
+                                    cancellationToken,
+                                    commandProgress,
+                                    global::System.TimeSpan.FromMinutes(30))
+                                .ConfigureAwait(false);
+                        }
                     }
                     catch (OperationCanceledException)
                     {
@@ -105,7 +126,7 @@ public sealed class WingetOperationExecutor(
 
                     classifiedError = errorClassifier.Classify(commandResult);
                     if (classifiedError?.Kind == WingetErrorKind.NotFound
-                        && commandBuilder.BuildByInstalledName(selection, bypassHashValidation) is { } byName)
+                        && commandBuilder.BuildByInstalledName(selection, useHashBypass) is { } byName)
                     {
                         logger?.LogInformation(
                             "winget {Action} {PackageId} not matched by id; retrying by installed name {Name}.",
