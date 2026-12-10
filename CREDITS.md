@@ -17,19 +17,19 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | Package | Version | License or terms | Scope |
 | --- | --- | --- | --- |
 | [`CommunityToolkit.Mvvm`](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) | 8.4.2 | MIT | Direct app |
-| [`Microsoft.CodeCoverage`](https://www.nuget.org/packages/Microsoft.CodeCoverage/18.12.0) | 18.12.0 | MIT | Build/test graph |
-| [`Microsoft.Data.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/10.0.15) | 10.0.15 | MIT | Transitive app |
-| [`Microsoft.EntityFrameworkCore`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore/10.0.15) | 10.0.15 | MIT | Transitive app |
-| [`Microsoft.EntityFrameworkCore.Abstractions`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Abstractions/10.0.15) | 10.0.15 | MIT | Transitive app |
-| [`Microsoft.EntityFrameworkCore.Analyzers`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Analyzers/10.0.15) | 10.0.15 | MIT | Build/test graph |
-| [`Microsoft.EntityFrameworkCore.Relational`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Relational/10.0.15) | 10.0.15 | MIT | Transitive app |
-| [`Microsoft.EntityFrameworkCore.Sqlite`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite/10.0.15) | 10.0.15 | MIT | Direct app |
-| [`Microsoft.EntityFrameworkCore.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite.Core/10.0.15) | 10.0.15 | MIT | Transitive app |
+| [`Microsoft.CodeCoverage`](https://www.nuget.org/packages/Microsoft.CodeCoverage/18.13.0) | 18.13.0 | MIT | Build/test graph |
+| [`Microsoft.Data.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/10.0.16) | 10.0.16 | MIT | Transitive app |
+| [`Microsoft.EntityFrameworkCore`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore/10.0.16) | 10.0.16 | MIT | Transitive app |
+| [`Microsoft.EntityFrameworkCore.Abstractions`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Abstractions/10.0.16) | 10.0.16 | MIT | Transitive app |
+| [`Microsoft.EntityFrameworkCore.Analyzers`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Analyzers/10.0.16) | 10.0.16 | MIT | Build/test graph |
+| [`Microsoft.EntityFrameworkCore.Relational`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Relational/10.0.16) | 10.0.16 | MIT | Transitive app |
+| [`Microsoft.EntityFrameworkCore.Sqlite`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite/10.0.16) | 10.0.16 | MIT | Direct app |
+| [`Microsoft.EntityFrameworkCore.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite.Core/10.0.16) | 10.0.16 | MIT | Transitive app |
 | [`Microsoft.Extensions.Caching.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Caching.Memory`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory/11.0.1) | 11.0.1 | MIT | Direct app |
 | [`Microsoft.Extensions.Configuration`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Configuration.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
-| [`Microsoft.Extensions.Configuration.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions/10.0.15) | 10.0.15 | MIT | Build/test graph |
+| [`Microsoft.Extensions.Configuration.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Abstractions/10.0.16) | 10.0.16 | MIT | Build/test graph |
 | [`Microsoft.Extensions.Configuration.Binder`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Binder/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Configuration.CommandLine`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.CommandLine/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Configuration.EnvironmentVariables`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.EnvironmentVariables/11.0.1) | 11.0.1 | MIT | Transitive app |
@@ -37,9 +37,9 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`Microsoft.Extensions.Configuration.Json`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.Json/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Configuration.UserSecrets`](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.UserSecrets/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.DependencyInjection`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/11.0.1) | 11.0.1 | MIT | Transitive app |
-| [`Microsoft.Extensions.DependencyInjection`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/10.0.15) | 10.0.15 | MIT | Build/test graph |
+| [`Microsoft.Extensions.DependencyInjection`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/10.0.16) | 10.0.16 | MIT | Build/test graph |
 | [`Microsoft.Extensions.DependencyInjection.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
-| [`Microsoft.Extensions.DependencyModel`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyModel/10.0.15) | 10.0.15 | MIT | Transitive app |
+| [`Microsoft.Extensions.DependencyModel`](https://www.nuget.org/packages/Microsoft.Extensions.DependencyModel/10.0.16) | 10.0.16 | MIT | Transitive app |
 | [`Microsoft.Extensions.Diagnostics`](https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Diagnostics.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Diagnostics.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.FileProviders.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.FileProviders.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
@@ -48,7 +48,7 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`Microsoft.Extensions.Hosting`](https://www.nuget.org/packages/Microsoft.Extensions.Hosting/11.0.1) | 11.0.1 | MIT | Direct app |
 | [`Microsoft.Extensions.Hosting.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Hosting.Abstractions/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Logging`](https://www.nuget.org/packages/Microsoft.Extensions.Logging/11.0.1) | 11.0.1 | MIT | Transitive app |
-| [`Microsoft.Extensions.Logging`](https://www.nuget.org/packages/Microsoft.Extensions.Logging/10.0.15) | 10.0.15 | MIT | Build/test graph |
+| [`Microsoft.Extensions.Logging`](https://www.nuget.org/packages/Microsoft.Extensions.Logging/10.0.16) | 10.0.16 | MIT | Build/test graph |
 | [`Microsoft.Extensions.Logging.Abstractions`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions/11.0.1) | 11.0.1 | MIT | Direct app |
 | [`Microsoft.Extensions.Logging.Configuration`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Configuration/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Logging.Console`](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Console/11.0.1) | 11.0.1 | MIT | Transitive app |
@@ -59,9 +59,9 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`Microsoft.Extensions.Options.ConfigurationExtensions`](https://www.nuget.org/packages/Microsoft.Extensions.Options.ConfigurationExtensions/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.Extensions.Primitives`](https://www.nuget.org/packages/Microsoft.Extensions.Primitives/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`Microsoft.NET.ILLink.Tasks`](https://www.nuget.org/packages/Microsoft.NET.ILLink.Tasks/10.0.16) | 10.0.16 | MIT | Build/test graph |
-| [`Microsoft.NET.Test.Sdk`](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.12.0) | 18.12.0 | MIT | Direct test |
-| [`Microsoft.TestPlatform.ObjectModel`](https://www.nuget.org/packages/Microsoft.TestPlatform.ObjectModel/18.12.0) | 18.12.0 | MIT | Build/test graph |
-| [`Microsoft.TestPlatform.TestHost`](https://www.nuget.org/packages/Microsoft.TestPlatform.TestHost/18.12.0) | 18.12.0 | MIT | Build/test graph |
+| [`Microsoft.NET.Test.Sdk`](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.13.0) | 18.13.0 | MIT | Direct test |
+| [`Microsoft.TestPlatform.ObjectModel`](https://www.nuget.org/packages/Microsoft.TestPlatform.ObjectModel/18.13.0) | 18.13.0 | MIT | Build/test graph |
+| [`Microsoft.TestPlatform.TestHost`](https://www.nuget.org/packages/Microsoft.TestPlatform.TestHost/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.Web.WebView2`](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77) | 1.0.3719.77 | BSD-3-Clause terms in LICENSE.txt | Transitive app |
 | [`Microsoft.Windows.AI.MachineLearning`](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96) | 2.5.96 | Microsoft Windows ML Runtime terms | Transitive app |
 | [`Microsoft.Windows.SDK.BuildTools`](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654) | 10.0.26100.4654 | Microsoft Windows SDK terms | Build/test graph |
@@ -121,7 +121,7 @@ Supplemental source texts come from the package-declared Windows SDK license URL
 
 | Supplemental text | Source revision |
 | --- | --- |
-| EF Core and Microsoft.Data.Sqlite | [dotnet/dotnet source build](https://github.com/dotnet/dotnet/blob/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/efcore/LICENSE.txt) |
+| EF Core and Microsoft.Data.Sqlite | [dotnet/dotnet source build](https://github.com/dotnet/dotnet/blob/70751fcf866e05a69b085a8d9e233b5da81aef80/src/efcore/LICENSE.txt) |
 | Serilog 4.4.0 | [Serilog source revision](https://github.com/serilog/serilog/blob/497f80fda4f9e8f98b9c13ba34b1f0530f8c4449/LICENSE) |
 | Serilog.Extensions.Hosting 11.0.0 | [Hosting source revision](https://github.com/serilog/serilog-extensions-hosting/blob/a72731030af7a6e0e44685253a962f0e80cdca61/LICENSE) |
 | Serilog.Extensions.Logging 11.0.0 | [Logging source revision](https://github.com/serilog/serilog-extensions-logging/blob/d7aa43f1400b9934180002035608326b5f387f84/LICENSE) |

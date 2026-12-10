@@ -3,22 +3,22 @@
     "License.md",
     "ThirdPartyNotices.txt"
   ],
-  "Microsoft.Data.Sqlite.Core/10.0.15": [
+  "Microsoft.Data.Sqlite.Core/10.0.16": [
     "@EFCore.LICENSE.txt"
   ],
-  "Microsoft.EntityFrameworkCore.Abstractions/10.0.15": [
+  "Microsoft.EntityFrameworkCore.Abstractions/10.0.16": [
     "@EFCore.LICENSE.txt"
   ],
-  "Microsoft.EntityFrameworkCore.Relational/10.0.15": [
+  "Microsoft.EntityFrameworkCore.Relational/10.0.16": [
     "@EFCore.LICENSE.txt"
   ],
-  "Microsoft.EntityFrameworkCore.Sqlite.Core/10.0.15": [
+  "Microsoft.EntityFrameworkCore.Sqlite.Core/10.0.16": [
     "@EFCore.LICENSE.txt"
   ],
-  "Microsoft.EntityFrameworkCore.Sqlite/10.0.15": [
+  "Microsoft.EntityFrameworkCore.Sqlite/10.0.16": [
     "@EFCore.LICENSE.txt"
   ],
-  "Microsoft.EntityFrameworkCore/10.0.15": [
+  "Microsoft.EntityFrameworkCore/10.0.16": [
     "@EFCore.LICENSE.txt"
   ],
   "Microsoft.Extensions.Caching.Abstractions/11.0.1": [
@@ -69,7 +69,7 @@
     "THIRD-PARTY-NOTICES.TXT",
     "@DotNet.LICENSE.txt"
   ],
-  "Microsoft.Extensions.DependencyModel/10.0.15": [
+  "Microsoft.Extensions.DependencyModel/10.0.16": [
     "THIRD-PARTY-NOTICES.TXT",
     "@DotNet.LICENSE.txt"
   ],
