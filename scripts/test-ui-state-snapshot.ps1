@@ -46,7 +46,8 @@ class Program {
     & (Join-Path $frameworkRoot 'csc.exe') /nologo /target:winexe @references "/out:$exePath" $sourcePath
     if ($LASTEXITCODE -ne 0) { throw 'UI state fixture compilation failed.' }
     $process = Start-Process -FilePath $exePath -WindowStyle Minimized -PassThru
-    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    # A cold WPF start on a hosted runner can take well over a few seconds; the loop exits as soon as the window exists.
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
     do {
         $process.Refresh()
         if ($process.HasExited) { throw 'UI state fixture exited before exposing a window.' }
