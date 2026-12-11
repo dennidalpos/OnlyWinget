@@ -193,24 +193,66 @@ public sealed partial class ComWindowsUpdateManagementService(
         var sessionType = Type.GetTypeFromProgID(ProgId)
             ?? throw new InvalidOperationException("Windows Update Agent is not available.");
         object? sessionObj = null;
-        object? searcherObj = null;
-        object? resultObj = null;
         try
         {
             dynamic session = Activator.CreateInstance(sessionType)!;
             sessionObj = (object)session;
-            dynamic searcher = session.CreateUpdateSearcher();
-            searcherObj = (object)searcher;
-            ComWindowsUpdateService.TryRegisterMicrosoftUpdateService(searcher, options);
 
             // Hiding applies to what the user currently sees (not hidden); unhiding to the hidden list.
             var criteria = WindowsUpdateSearchCriteria.Build(options with { ShowHidden = !hidden, IncludeOptionalUpdates = true, IncludeSoftware = true, IncludeDrivers = true });
+            var wanted = targets.ToDictionary(t => $"{t.UpdateId}|{t.RevisionNumber}", StringComparer.OrdinalIgnoreCase);
+            var results = new List<WindowsUpdateInstallResult>();
+
+            // An update can come from any registered service, as in the scan.
+            foreach (var serviceId in ComWindowsUpdateService.ResolveSearchTargets())
+            {
+                if (results.Count == wanted.Count) break;
+                try
+                {
+                    ChangeHiddenOnService(session, serviceId, options, criteria, wanted, hidden, results, cancellationToken);
+                }
+                catch (Exception ex) when (serviceId is not null && ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    logger?.LogWarning(ex, "Windows Update search on service {ServiceId} failed while changing visibility.", serviceId);
+                }
+            }
+
+            foreach (var missing in wanted.Values.Where(w => results.All(r => r.Identity != w)))
+            {
+                results.Add(new WindowsUpdateInstallResult(missing, missing.UpdateId, false, false, "4", "The update was not found. Scan again."));
+            }
+
+            return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, hidden ? "Hide completed" : "Unhide completed");
+        }
+        finally
+        {
+            ComWindowsUpdateService.TryReleaseCom(sessionObj);
+        }
+    }
+
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WUA automation metadata is supplied by the operating system.")]
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "WUA automation requires the runtime binder.")]
+    private static void ChangeHiddenOnService(
+        dynamic session,
+        string? serviceId,
+        WindowsUpdateOptions options,
+        string criteria,
+        IReadOnlyDictionary<string, WindowsUpdateIdentity> wanted,
+        bool hidden,
+        List<WindowsUpdateInstallResult> results,
+        CancellationToken cancellationToken)
+    {
+        object? searcherObj = null;
+        object? resultObj = null;
+        try
+        {
+            dynamic searcher = session.CreateUpdateSearcher();
+            searcherObj = (object)searcher;
+            ComWindowsUpdateService.ConfigureSearcher(searcher, serviceId, options);
             dynamic searchResult = searcher.Search(criteria);
             resultObj = (object)searchResult;
             dynamic found = searchResult.Updates;
 
-            var wanted = targets.ToDictionary(t => $"{t.UpdateId}|{t.RevisionNumber}", StringComparer.OrdinalIgnoreCase);
-            var results = new List<WindowsUpdateInstallResult>();
             int count = found.Count;
             for (var index = 0; index < count; index++)
             {
@@ -218,7 +260,7 @@ public sealed partial class ComWindowsUpdateManagementService(
                 dynamic update = found.Item(index);
                 dynamic identity = update.Identity;
                 var key = $"{identity.UpdateID}|{Convert.ToInt32(identity.RevisionNumber)}";
-                if (!wanted.TryGetValue(key, out var target))
+                if (!wanted.TryGetValue(key, out var target) || results.Any(r => r.Identity == target))
                 {
                     continue;
                 }
@@ -234,19 +276,11 @@ public sealed partial class ComWindowsUpdateManagementService(
                     results.Add(new WindowsUpdateInstallResult(target, title, false, false, "4", WindowsUpdateErrorCodes.Describe(ex.HResult) ?? ex.Message));
                 }
             }
-
-            foreach (var missing in wanted.Values.Where(w => results.All(r => r.Identity != w)))
-            {
-                results.Add(new WindowsUpdateInstallResult(missing, missing.UpdateId, false, false, "4", "The update was not found. Scan again."));
-            }
-
-            return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, hidden ? "Hide completed" : "Unhide completed");
         }
         finally
         {
             ComWindowsUpdateService.TryReleaseCom(resultObj);
             ComWindowsUpdateService.TryReleaseCom(searcherObj);
-            ComWindowsUpdateService.TryReleaseCom(sessionObj);
         }
     }
 

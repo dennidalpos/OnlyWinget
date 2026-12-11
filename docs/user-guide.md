@@ -93,7 +93,7 @@ Cancel requests interruption; it cannot guarantee an active native installer fin
 
 ## 4. Windows Update
 
-Under **Updates → Windows Update**, choose software, drivers, Microsoft Update and optional-update settings separately. Software is selected by default. Select software, drivers or both, then scan and inspect the KB, title and metadata before choosing updates.
+Under **Updates → Windows Update**, choose software, drivers, Microsoft Update and optional-update settings separately. Software is selected by default. Select software, drivers or both, then scan and inspect the KB, title and metadata before choosing updates. Like Windows Settings, the scan also searches the other update services registered on the PC, for example the Windows Insider service that delivers cumulative updates on Insider builds; see [update services](operations.md#update-services).
 
 **Install all** excludes hidden results and installs the available updates from the current scan. To manage hidden updates, enable **Hidden updates** and scan again. Select rows and use **Hide** or **Show** to change their visibility. Open **History** to review results by category and uninstall eligible entries. If Windows requires a restart, use **Restart** and confirm if prompted. You can cancel a scheduled restart from this page.
 

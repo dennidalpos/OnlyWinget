@@ -165,6 +165,10 @@ Native COM and PowerShell fallback use asynchronous search/download/install jobs
 
 Windows Update rows show the update's MSRC severity when available and the actual current `RebootRequired` state. Potential reboot behavior during a future installation is not reported as an already required restart. KB article IDs are displayed with one KB prefix for both native COM and PowerShell results. See Microsoft's [severity](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate-get_msrcseverity) and [reboot-state](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate2-get_rebootrequired) contracts.
 
+### Update services
+
+A scan searches the default service (or Microsoft Update when that option is on) and then every other update service registered on the PC, except the Microsoft Store service. Windows Settings uses the same services: on Windows Insider builds the flighting service (`8b24b027-1dee-babb-9a95-3517dfb9c552`) delivers cumulative updates and drivers that a default-only search never returns. Results are merged by update ID and revision; installation, download and hide/show use the service that offered each update, one service at a time. If an additional service fails, its updates are left out and the other results are kept; a failure of the default service still fails the scan. Drivers, firmware included, stay excluded until **Drivers** is selected. Verified on 2026-12-11 with read-only scans on a Windows Insider build 26300; retail Windows 10 and Windows 11 were not qualified.
+
 ## Source-preference recovery
 
 Malformed or unsupported `source-preferences-v1.json` blocks loading and saving with an actionable file diagnostic. The unreadable file is preserved, including when a fresh store attempts to save without loading. Restore or repair it before retrying. A missing file still permits first-run initialization; the default-sources flag and disabled-source choices are round-tripped.

@@ -200,11 +200,14 @@ public sealed class PowerShellWindowsUpdateService(
         var optionsJson = JsonSerializer.Serialize(
             new WindowsUpdateOptionsDto(
                 criteria,
-                options.IncludeMicrosoftUpdates),
+                options.IncludeMicrosoftUpdates,
+                [.. WindowsUpdateServiceTargets.ExcludedServiceIds.Select(id => id.ToLowerInvariant())]),
             JsonOptions);
         return script.Replace("__OPTIONS_JSON__", EscapePowerShellHereString(optionsJson), StringComparison.Ordinal);
     }
 
+    // Both scripts search the primary service and then every other registered service except the excluded ones,
+    // mirroring WindowsUpdateServiceTargets in the COM path.
     private const string ScanScript = """
 $ErrorActionPreference = 'Stop'
 try {
@@ -212,44 +215,74 @@ try {
 __OPTIONS_JSON__
 '@ | ConvertFrom-Json
     $session = New-Object -ComObject Microsoft.Update.Session
-    $searcher = $session.CreateUpdateSearcher()
-    if ([bool]$options.includeMicrosoftUpdates) {
-        try {
-            $serviceManager = New-Object -ComObject Microsoft.Update.ServiceManager
-            $microsoftUpdate = @($serviceManager.Services) | Where-Object {
-                $_.ServiceID -eq '7971f918-a847-4430-9279-4a52d1efe18d'
-            } | Select-Object -First 1
-            if ($null -ne $microsoftUpdate) {
-                $searcher.ServerSelection = 3
-                $searcher.ServiceID = [string]$microsoftUpdate.ServiceID
+    $serviceIds = @($null)
+    try {
+        $serviceManager = New-Object -ComObject Microsoft.Update.ServiceManager
+        foreach ($service in @($serviceManager.Services)) {
+            $id = [string]$service.ServiceID
+            if ($id -and -not (@($options.excludedServiceIds) -contains $id.ToLowerInvariant()) -and -not ($serviceIds -contains $id)) {
+                $serviceIds += $id
             }
-        }
-        catch {
-            # Continue with the default Windows Update service. Optional service discovery must not block scanning.
         }
     }
-    $search = Invoke-OnlyWingetUpdateJob -Begin { param($callback) $searcher.BeginSearch([string]$options.criteria, $callback, $null) } -End { param($job) $searcher.EndSearch($job) }
-    if ([int]$search.ResultCode -ne 2) { throw 'Windows Update search did not complete successfully.' }
+    catch {
+        # Service discovery is optional: search the primary service only.
+    }
+
     $rows = @()
-    foreach ($update in $search.Updates) {
-        $categories = @()
-        foreach ($category in $update.Categories) {
-            if ($category.Name) {
-                $categories += [string]$category.Name
+    $seen = @{}
+    foreach ($serviceId in $serviceIds) {
+        try {
+            $searcher = $session.CreateUpdateSearcher()
+            if ($null -ne $serviceId) {
+                $searcher.ServerSelection = 3
+                $searcher.ServiceID = $serviceId
             }
+            elseif ([bool]$options.includeMicrosoftUpdates) {
+                try {
+                    $microsoftUpdate = @((New-Object -ComObject Microsoft.Update.ServiceManager).Services) | Where-Object {
+                        $_.ServiceID -eq '7971f918-a847-4430-9279-4a52d1efe18d'
+                    } | Select-Object -First 1
+                    if ($null -ne $microsoftUpdate) {
+                        $searcher.ServerSelection = 3
+                        $searcher.ServiceID = [string]$microsoftUpdate.ServiceID
+                    }
+                }
+                catch {
+                    # Continue with the default Windows Update service. Optional service discovery must not block scanning.
+                }
+            }
+            $search = Invoke-OnlyWingetUpdateJob -Begin { param($callback) $searcher.BeginSearch([string]$options.criteria, $callback, $null) } -End { param($job) $searcher.EndSearch($job) }
+            if ([int]$search.ResultCode -ne 2) { throw 'Windows Update search did not complete successfully.' }
+        }
+        catch {
+            if ($null -eq $serviceId) { throw }
+            continue
         }
 
-        $rows += [pscustomobject]@{
-            updateId = [string]$update.Identity.UpdateID
-            revisionNumber = [int]$update.Identity.RevisionNumber
-            title = [string]$update.Title
-            description = [string]$update.Description
-            severity = [string]$update.MsrcSeverity
-            categories = $categories
-            knowledgeBaseArticles = @($update.KBArticleIDs | ForEach-Object { [string]$_ })
-            maxDownloadSize = [uint64]$update.MaxDownloadSize
-            isDownloaded = [bool]$update.IsDownloaded
-            rebootRequired = [bool]$update.RebootRequired
+        foreach ($update in $search.Updates) {
+            $key = "$([string]$update.Identity.UpdateID)|$([int]$update.Identity.RevisionNumber)".ToLowerInvariant()
+            if ($seen.ContainsKey($key)) { continue }
+            $seen[$key] = $true
+            $categories = @()
+            foreach ($category in $update.Categories) {
+                if ($category.Name) {
+                    $categories += [string]$category.Name
+                }
+            }
+
+            $rows += [pscustomobject]@{
+                updateId = [string]$update.Identity.UpdateID
+                revisionNumber = [int]$update.Identity.RevisionNumber
+                title = [string]$update.Title
+                description = [string]$update.Description
+                severity = [string]$update.MsrcSeverity
+                categories = $categories
+                knowledgeBaseArticles = @($update.KBArticleIDs | ForEach-Object { [string]$_ })
+                maxDownloadSize = [uint64]$update.MaxDownloadSize
+                isDownloaded = [bool]$update.IsDownloaded
+                rebootRequired = [bool]$update.RebootRequired
+            }
         }
     }
 
@@ -285,42 +318,77 @@ __SELECTED_JSON__
     }
 
     $session = New-Object -ComObject Microsoft.Update.Session
-    $searcher = $session.CreateUpdateSearcher()
-    if ([bool]$options.includeMicrosoftUpdates) {
-        try {
-            $serviceManager = New-Object -ComObject Microsoft.Update.ServiceManager
-            $microsoftUpdate = @($serviceManager.Services) | Where-Object {
-                $_.ServiceID -eq '7971f918-a847-4430-9279-4a52d1efe18d'
-            } | Select-Object -First 1
-            if ($null -ne $microsoftUpdate) {
-                $searcher.ServerSelection = 3
-                $searcher.ServiceID = [string]$microsoftUpdate.ServiceID
+    $serviceIds = @($null)
+    try {
+        $serviceManager = New-Object -ComObject Microsoft.Update.ServiceManager
+        foreach ($service in @($serviceManager.Services)) {
+            $id = [string]$service.ServiceID
+            if ($id -and -not (@($options.excludedServiceIds) -contains $id.ToLowerInvariant()) -and -not ($serviceIds -contains $id)) {
+                $serviceIds += $id
             }
+        }
+    }
+    catch {
+        # Service discovery is optional: search the primary service only.
+    }
+
+    # One group per service: each update is installed through the service that offered it.
+    $groups = @()
+    $matched = @{}
+    foreach ($serviceId in $serviceIds) {
+        try {
+            $searcher = $session.CreateUpdateSearcher()
+            if ($null -ne $serviceId) {
+                $searcher.ServerSelection = 3
+                $searcher.ServiceID = $serviceId
+            }
+            elseif ([bool]$options.includeMicrosoftUpdates) {
+                try {
+                    $microsoftUpdate = @((New-Object -ComObject Microsoft.Update.ServiceManager).Services) | Where-Object {
+                        $_.ServiceID -eq '7971f918-a847-4430-9279-4a52d1efe18d'
+                    } | Select-Object -First 1
+                    if ($null -ne $microsoftUpdate) {
+                        $searcher.ServerSelection = 3
+                        $searcher.ServiceID = [string]$microsoftUpdate.ServiceID
+                    }
+                }
+                catch {
+                    # Continue with the default Windows Update service. Optional service discovery must not block scanning.
+                }
+            }
+            $search = Invoke-OnlyWingetUpdateJob -Begin { param($callback) $searcher.BeginSearch([string]$options.criteria, $callback, $null) } -End { param($job) $searcher.EndSearch($job) }
+            if ([int]$search.ResultCode -ne 2) { throw 'Windows Update search did not complete successfully. Installation was not started.' }
         }
         catch {
-            # Continue with the default Windows Update service. Optional service discovery must not block scanning.
+            if ($null -eq $serviceId) { throw }
+            continue
         }
-    }
-    $search = Invoke-OnlyWingetUpdateJob -Begin { param($callback) $searcher.BeginSearch([string]$options.criteria, $callback, $null) } -End { param($job) $searcher.EndSearch($job) }
-    if ([int]$search.ResultCode -ne 2) { throw 'Windows Update search did not complete successfully. Installation was not started.' }
-    $collection = New-Object -ComObject Microsoft.Update.UpdateColl
-    $metadata = @()
 
-    foreach ($wanted in $selected) {
-        foreach ($update in $search.Updates) {
-            if ($update.Identity.UpdateID -ieq [string]$wanted.updateId -and [int]$update.Identity.RevisionNumber -eq [int]$wanted.revisionNumber) {
-                [void]$collection.Add($update)
-                $metadata += [pscustomobject]@{
-                    updateId = [string]$update.Identity.UpdateID
-                    revisionNumber = [int]$update.Identity.RevisionNumber
-                    title = [string]$update.Title
+        $collection = New-Object -ComObject Microsoft.Update.UpdateColl
+        $metadata = @()
+        foreach ($wanted in $selected) {
+            $key = "$([string]$wanted.updateId)|$([int]$wanted.revisionNumber)".ToLowerInvariant()
+            if ($matched.ContainsKey($key)) { continue }
+            foreach ($update in $search.Updates) {
+                if ($update.Identity.UpdateID -ieq [string]$wanted.updateId -and [int]$update.Identity.RevisionNumber -eq [int]$wanted.revisionNumber) {
+                    [void]$collection.Add($update)
+                    $matched[$key] = $true
+                    $metadata += [pscustomobject]@{
+                        updateId = [string]$update.Identity.UpdateID
+                        revisionNumber = [int]$update.Identity.RevisionNumber
+                        title = [string]$update.Title
+                    }
+                    break
                 }
-                break
             }
         }
+
+        if ($collection.Count -gt 0) {
+            $groups += ,([pscustomobject]@{ collection = $collection; metadata = $metadata })
+        }
     }
 
-    if ($collection.Count -eq 0 -or $collection.Count -ne $selected.Count) {
+    if ($matched.Count -eq 0 -or $matched.Count -ne $selected.Count) {
         [pscustomobject]@{
             succeeded = $false
             rows = @()
@@ -329,37 +397,42 @@ __SELECTED_JSON__
         exit 0
     }
 
-    foreach ($update in $collection) {
-        if (-not $update.EulaAccepted) { $update.AcceptEula() }
+    foreach ($group in $groups) {
+        foreach ($update in $group.collection) {
+            if (-not $update.EulaAccepted) { $update.AcceptEula() }
+        }
     }
 
-    [Console]::Error.WriteLine("##OWU-PROGRESS##Downloading##0")
-    $downloader = $session.CreateUpdateDownloader()
-    $downloader.Updates = $collection
-    $downloadResult = Invoke-OnlyWingetUpdateJob -Begin { param($callback, $progressCallback) $downloader.BeginDownload($progressCallback, $callback, $null) } -End { param($job) $downloader.EndDownload($job) }
-    if ([int]$downloadResult.ResultCode -ne 2) {
-        throw 'Windows Update download did not complete successfully. Installation was not started.'
-    }
-    [Console]::Error.WriteLine("##OWU-PROGRESS##Downloading##100")
-
-    [Console]::Error.WriteLine("##OWU-PROGRESS##Installing##0")
-    $installer = $session.CreateUpdateInstaller()
-    $installer.Updates = $collection
-    $install = Invoke-OnlyWingetUpdateJob -Begin { param($callback, $progressCallback) $installer.BeginInstall($progressCallback, $callback, $null) } -End { param($job) $installer.EndInstall($job) }
-    [Console]::Error.WriteLine("##OWU-PROGRESS##Installing##100")
     $rows = @()
-    for ($index = 0; $index -lt $collection.Count; $index++) {
-        $updateResult = $install.GetUpdateResult($index)
-        $item = $metadata[$index]
-        $succeeded = $updateResult.ResultCode -eq 2
-        $rows += [pscustomobject]@{
-            updateId = [string]$item.updateId
-            revisionNumber = [int]$item.revisionNumber
-            title = [string]$item.title
-            succeeded = [bool]$succeeded
-            rebootRequired = [bool]$install.RebootRequired
-            resultCode = [string]$updateResult.ResultCode
-            hResult = [int]$updateResult.HResult
+    foreach ($group in $groups) {
+        $collection = $group.collection
+        [Console]::Error.WriteLine("##OWU-PROGRESS##Downloading##0")
+        $downloader = $session.CreateUpdateDownloader()
+        $downloader.Updates = $collection
+        $downloadResult = Invoke-OnlyWingetUpdateJob -Begin { param($callback, $progressCallback) $downloader.BeginDownload($progressCallback, $callback, $null) } -End { param($job) $downloader.EndDownload($job) }
+        if ([int]$downloadResult.ResultCode -ne 2) {
+            throw 'Windows Update download did not complete successfully. Installation was not started.'
+        }
+        [Console]::Error.WriteLine("##OWU-PROGRESS##Downloading##100")
+
+        [Console]::Error.WriteLine("##OWU-PROGRESS##Installing##0")
+        $installer = $session.CreateUpdateInstaller()
+        $installer.Updates = $collection
+        $install = Invoke-OnlyWingetUpdateJob -Begin { param($callback, $progressCallback) $installer.BeginInstall($progressCallback, $callback, $null) } -End { param($job) $installer.EndInstall($job) }
+        [Console]::Error.WriteLine("##OWU-PROGRESS##Installing##100")
+        for ($index = 0; $index -lt $collection.Count; $index++) {
+            $updateResult = $install.GetUpdateResult($index)
+            $item = $group.metadata[$index]
+            $succeeded = $updateResult.ResultCode -eq 2
+            $rows += [pscustomobject]@{
+                updateId = [string]$item.updateId
+                revisionNumber = [int]$item.revisionNumber
+                title = [string]$item.title
+                succeeded = [bool]$succeeded
+                rebootRequired = [bool]$install.RebootRequired
+                resultCode = [string]$updateResult.ResultCode
+                hResult = [int]$updateResult.HResult
+            }
         }
     }
 
@@ -389,7 +462,8 @@ catch {
 
     private sealed record WindowsUpdateOptionsDto(
         [property: JsonPropertyName("criteria")] string Criteria,
-        [property: JsonPropertyName("includeMicrosoftUpdates")] bool IncludeMicrosoftUpdates);
+        [property: JsonPropertyName("includeMicrosoftUpdates")] bool IncludeMicrosoftUpdates,
+        [property: JsonPropertyName("excludedServiceIds")] IReadOnlyList<string> ExcludedServiceIds);
 
     private sealed record WindowsUpdateItemDto(
         [property: JsonPropertyName("updateId")] string UpdateId,

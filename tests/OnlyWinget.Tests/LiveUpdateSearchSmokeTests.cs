@@ -66,6 +66,26 @@ public sealed class LiveUpdateSearchSmokeTests
         Assert.True(outcome.Succeeded, outcome.Error?.Message);
     }
 
+    [LiveFact]
+    [Trait("Category", "Smoke")]
+    [SupportedOSPlatform("windows")]
+    public async Task ComAndPowerShellScansSearchTheSameRegisteredServices()
+    {
+        var processRunner = new ProcessExternalProcessRunner();
+        ISystemCapabilityService capabilities = new SystemCapabilityService(processRunner);
+        var fallback = new PowerShellWindowsUpdateService(processRunner, capabilities);
+        var options = new WindowsUpdateOptions(IncludeSoftware: true, IncludeDrivers: true);
+
+        var com = await new ComWindowsUpdateService(fallback).ScanAsync(options, CancellationToken.None);
+        var powerShell = await fallback.ScanAsync(options, CancellationToken.None);
+
+        Assert.True(com.Succeeded, com.Error?.Message);
+        Assert.True(powerShell.Succeeded, powerShell.Error?.Message);
+        Assert.Equal(
+            powerShell.Rows.Select(row => row.Identity).ToHashSet(),
+            com.Rows.Select(row => row.Identity).ToHashSet());
+    }
+
     [Fact]
     public async Task ProcessExternalProcessRunnerStreamsStandardErrorLines()
     {
