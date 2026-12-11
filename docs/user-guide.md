@@ -48,7 +48,7 @@ flowchart TD
     Select --> Run["Start the action and review outcomes"]
 ~~~
 
-Add/edit/remove entries, export the list, then select packages for the intended install/uninstall action. Persistent editing and preset changes are blocked during an operation. Apply or discard a draft before changing page, mode or preset. If an accepted edit fails to save, fields remain locked and Apply retries that save; do not add the edit again.
+Add/edit/remove entries, export the list, then select packages for the intended install/uninstall action. Persistent editing and preset changes are blocked during an operation. Apply or discard a draft before changing page, mode or preset. If an accepted edit fails to save, fields remain locked and Apply retries that save; do not add the edit again. Install skips a package that is already installed, also when WinGet lists the same product name under another ID (for example Google Chrome installed with the vendor setup); the outcome names that ID.
 
 The active preset change is automatically saved once accepted. If another instance has saved changes, export any unsaved preset you want to keep, then reopen OnlyWinget to reload the workspace. For other save errors, inspect the error and use Save workspace to retry.
 

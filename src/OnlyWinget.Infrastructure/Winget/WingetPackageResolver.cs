@@ -104,6 +104,47 @@ public sealed class WingetPackageResolver(
         return new PackageInstalledStatus(true, versions[0]);
     }
 
+    public async Task<PackageInstalledStatus> FindInstalledByNameAsync(string name, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!WingetInputValidator.IsValid(name))
+        {
+            return new PackageInstalledStatus(false, null);
+        }
+
+        var trimmedName = name.Trim();
+        var arguments = new List<string>
+        {
+            "list",
+            "--name",
+            trimmedName,
+            "--exact",
+            "--accept-source-agreements",
+            "--disable-interactivity"
+        };
+
+        var result = await commandRunner.RunAsync("winget", arguments, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!result.Succeeded)
+        {
+            // A failed secondary probe proves nothing; the caller keeps its id-based answer.
+            return new PackageInstalledStatus(false, null);
+        }
+
+        foreach (var row in tableParser.Parse(result.StandardOutput))
+        {
+            if (WingetOutputHelpers.TryGet(row, "Name", out var installedName) &&
+                string.Equals(installedName.Trim(), trimmedName, StringComparison.OrdinalIgnoreCase) &&
+                WingetOutputHelpers.TryGet(row, "Id", out var id) && id.Trim().Length > 0 &&
+                WingetOutputHelpers.TryGet(row, "Version", out var version) && version.Trim().Length > 0)
+            {
+                return new PackageInstalledStatus(true, version.Trim(), id.Trim());
+            }
+        }
+
+        return new PackageInstalledStatus(false, null);
+    }
+
     private static void ValidatePackage(PackageIdentity package)
     {
         WingetInputValidator.Validate(package.Id, nameof(package.Id));

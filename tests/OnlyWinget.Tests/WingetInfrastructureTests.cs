@@ -35,6 +35,53 @@ public sealed class WingetInfrastructureTests
         Assert.False((await resolver.CheckInstalledStatusAsync(new("Pkg.A"), CancellationToken.None)).IsInstalled);
     }
 
+    [Fact]
+    public async Task NameProbeReturnsTheInstalledEntryUnderItsOwnId()
+    {
+        var output = "Name          Id                            Version\n" +
+            "---------------------------------------------------------\n" +
+            "Google Chrome ARP\\Machine\\X86\\Google Chrome 159.0.8154.59\n";
+        var runner = new RecordingWingetCommandRunner(new WingetCommandResult(0, output, ""));
+        var resolver = new WingetPackageResolver(runner, new(), new());
+
+        var status = await resolver.FindInstalledByNameAsync("Google Chrome", CancellationToken.None);
+
+        Assert.True(status.IsInstalled);
+        Assert.Equal("159.0.8154.59", status.InstalledVersion);
+        Assert.Equal("ARP\\Machine\\X86\\Google Chrome", status.InstalledId);
+        Assert.Equal(
+            ["list", "--name", "Google Chrome", "--exact", "--accept-source-agreements", "--disable-interactivity"],
+            Assert.Single(runner.Calls));
+    }
+
+    [Theory]
+    [InlineData(0x8A150014u, "No installed package found matching input criteria.")]
+    [InlineData(0x8A15000Fu, "")]
+    [InlineData(0u, "Name               Id                 Version\n---------------------------------------------\nGoogle Chrome Beta Google.Chrome.Beta 160.0\n")]
+    public async Task NameProbeReportsAbsenceWithoutAnExactNameMatch(uint code, string output)
+    {
+        var runner = new RecordingWingetCommandRunner(new WingetCommandResult(unchecked((int)code), output, ""));
+        var resolver = new WingetPackageResolver(runner, new(), new());
+
+        var status = await resolver.FindInstalledByNameAsync("Google Chrome", CancellationToken.None);
+
+        Assert.False(status.IsInstalled);
+        Assert.Null(status.InstalledId);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("--source")]
+    [InlineData("Name\"; evil")]
+    public async Task NameProbeRejectsUnsafeNamesWithoutRunningWinget(string name)
+    {
+        var runner = new RecordingWingetCommandRunner(new WingetCommandResult(0, "", ""));
+        var resolver = new WingetPackageResolver(runner, new(), new());
+
+        Assert.False((await resolver.FindInstalledByNameAsync(name, CancellationToken.None)).IsInstalled);
+        Assert.Empty(runner.Calls);
+    }
+
     [Theory]
     [InlineData("unreadable success output")]
     [InlineData("Name  Id     Version\n--------------------\nApp   Pkg.A  1\nApp   Pkg.A  2")]

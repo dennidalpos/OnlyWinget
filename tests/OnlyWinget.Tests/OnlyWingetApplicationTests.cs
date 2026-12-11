@@ -1114,6 +1114,69 @@ public sealed class OnlyWingetApplicationTests
         Assert.Contains("already present", opResult.CommandResult.StandardOutput);
     }
 
+    [Fact]
+    public async Task InstallSkipsPackageInstalledUnderAnotherIdWithTheSameName()
+    {
+        var resolver = new StubPackageResolver(
+            new PackageResolution(new PackageIdentity("Google.Chrome", "winget"), "Google Chrome", "158.0", "Google LLC", true, null));
+        resolver.InstalledByName["Google Chrome"] = ("ARP\\Machine\\X86\\Google Chrome", "159.0");
+        var executor = new RecordingOperationExecutor(new OperationExecutionSummary([]));
+        var app = CreateApplication(resolver: resolver, executor: executor);
+
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        app.AddPreset("Default");
+        await app.AddPackageToActivePresetAsync(new PackageIdentity("Google.Chrome", "winget"), CancellationToken.None);
+
+        var result = await app.ApplyActivePresetAsync(PackageAction.Install, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Null(executor.LastPlan);
+        var opResult = Assert.Single(app.State.LastOperationResults);
+        Assert.True(opResult.Succeeded);
+        Assert.Contains("already present as ARP\\Machine\\X86\\Google Chrome (Installed: 159.0)", opResult.CommandResult.StandardOutput);
+        Assert.Equal(["Google Chrome"], resolver.NameProbes);
+    }
+
+    [Fact]
+    public async Task InstallProceedsWhenNoInstalledEntryHasThePackageName()
+    {
+        var resolver = new StubPackageResolver(
+            new PackageResolution(new PackageIdentity("Google.Chrome", "winget"), "Google Chrome", "158.0", "Google LLC", true, null));
+        var executor = new RecordingOperationExecutor(new OperationExecutionSummary([]));
+        var app = CreateApplication(resolver: resolver, executor: executor);
+
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        app.AddPreset("Default");
+        await app.AddPackageToActivePresetAsync(new PackageIdentity("Google.Chrome", "winget"), CancellationToken.None);
+
+        await app.ApplyActivePresetAsync(PackageAction.Install, CancellationToken.None);
+
+        Assert.NotNull(executor.LastPlan);
+        Assert.Equal("Google.Chrome", Assert.Single(executor.LastPlan!.Selections).Package.Id);
+        Assert.Equal(["Google Chrome"], resolver.NameProbes);
+    }
+
+    [Fact]
+    public async Task UpgradeDoesNotProbeInstalledPackagesByName()
+    {
+        var resolver = new StubPackageResolver(
+            new PackageResolution(new PackageIdentity("Google.Chrome", "winget"), "Google Chrome", "158.0", "Google LLC", true, null));
+        resolver.InstalledByName["Google Chrome"] = ("Google.Chrome.EXE", "159.0");
+        var executor = new RecordingOperationExecutor(new OperationExecutionSummary([]));
+        var app = CreateApplication(resolver: resolver, executor: executor);
+
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        app.AddPreset("Default");
+        await app.AddPackageToActivePresetAsync(new PackageIdentity("Google.Chrome", "winget"), CancellationToken.None);
+
+        await app.ApplyActivePresetAsync(PackageAction.Upgrade, CancellationToken.None);
+
+        Assert.Empty(resolver.NameProbes);
+    }
+
     [Theory]
     [InlineData("disabled")]
     [InlineData("missing-source")]
@@ -2270,6 +2333,17 @@ public sealed class OnlyWingetApplicationTests
                 return new PackageInstalledStatus(true, version);
             }
             return new PackageInstalledStatus(false, null);
+        }
+
+        public Dictionary<string, (string Id, string Version)> InstalledByName { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<string> NameProbes { get; } = [];
+
+        public Task<PackageInstalledStatus> FindInstalledByNameAsync(string name, CancellationToken cancellationToken)
+        {
+            NameProbes.Add(name);
+            return Task.FromResult(InstalledByName.TryGetValue(name, out var entry)
+                ? new PackageInstalledStatus(true, entry.Version, entry.Id)
+                : new PackageInstalledStatus(false, null));
         }
     }
 

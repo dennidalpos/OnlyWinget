@@ -45,7 +45,7 @@ flowchart TD
     Select --> Run["Avvia l'azione e consulta gli esiti"]
 ```
 
-Le modifiche persistenti e il cambio del preset sono bloccati durante un'operazione. Se esiste una bozza, applicala oppure scartala prima di cambiare pagina, modalità o preset. Se la modifica è accettata ma il salvataggio fallisce, i campi restano bloccati e Applica riprova il salvataggio: non reinserire la stessa modifica.
+Le modifiche persistenti e il cambio del preset sono bloccati durante un'operazione. Se esiste una bozza, applicala oppure scartala prima di cambiare pagina, modalità o preset. Se la modifica è accettata ma il salvataggio fallisce, i campi restano bloccati e Applica riprova il salvataggio: non reinserire la stessa modifica. L'installazione salta un pacchetto già installato, anche quando WinGet elenca lo stesso nome di prodotto con un altro ID (per esempio Google Chrome installato con il setup del fornitore); l'esito indica quell'ID.
 
 Il cambio del preset attivo viene salvato automaticamente quando accettato. Se un’altra istanza ha salvato modifiche, esporta i preset non salvati che vuoi conservare, poi riapri OnlyWinget per ricaricare il workspace. Per gli altri errori, consulta il messaggio e usa Salva workspace per riprovare.
 

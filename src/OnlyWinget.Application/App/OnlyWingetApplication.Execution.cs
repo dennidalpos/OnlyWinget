@@ -93,10 +93,21 @@ public sealed partial class OnlyWingetApplication
                     if (selection.Action is PackageAction.Install or PackageAction.Upgrade)
                     {
                         var installedStatus = await packageResolver.CheckInstalledStatusAsync(validated.Package, cancellationToken).ConfigureAwait(false);
+                        if (!installedStatus.IsInstalled && selection.Action == PackageAction.Install &&
+                            !string.IsNullOrWhiteSpace(validated.Name) &&
+                            !string.Equals(validated.Name, validated.Package.Id, StringComparison.OrdinalIgnoreCase))
+                        {
+                            // The same product can be installed under another id (an EXE build winget correlates
+                            // to Google.Chrome.EXE while the list asks for Google.Chrome): installing again fails.
+                            installedStatus = await packageResolver.FindInstalledByNameAsync(validated.Name, cancellationToken).ConfigureAwait(false);
+                        }
+
                         if (installedStatus.IsInstalled)
                         {
                             var skipMessage = selection.Action switch
                             {
+                                PackageAction.Install when installedStatus.InstalledId is { } installedId =>
+                                    $"Package is already present as {installedId} (Installed: {installedStatus.InstalledVersion}).",
                                 PackageAction.Install => $"Package is already present (Installed: {installedStatus.InstalledVersion}).",
                                 PackageAction.Upgrade when IsUpToDate(installedStatus.InstalledVersion, validated.Version) =>
                                     $"Package is already updated (Installed: {installedStatus.InstalledVersion}, Available: {validated.Version}).",
