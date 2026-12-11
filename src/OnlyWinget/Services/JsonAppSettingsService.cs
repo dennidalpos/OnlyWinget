@@ -64,11 +64,25 @@ internal sealed class JsonAppSettingsService : IAppSettingsService
         }
         catch (JsonException)
         {
+            // Keep the unreadable file for recovery instead of letting the next save overwrite it.
+            PreserveCorruptFile(path);
             return new AppSettings();
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return new AppSettings();
+        }
+    }
+
+    private static void PreserveCorruptFile(string path)
+    {
+        try
+        {
+            File.Move(path, $"{path}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            global::System.Diagnostics.Debug.WriteLine($"JsonAppSettingsService: cannot preserve corrupt settings: {exception.Message}");
         }
     }
 }

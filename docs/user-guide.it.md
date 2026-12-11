@@ -148,7 +148,7 @@ In **Attività** le voci sono raggruppate per giorno locale. Filtra per testo, g
 
 Apri **Impostazioni** per scegliere lingua di sistema/inglese/italiano e tema di sistema/chiaro/scuro, conferme, diagnostica e livello dei log. Le preferenze includono anche la prosecuzione dopo un errore e l'opzione di bypass della verifica hash degli installer.
 
-Le modifiche si salvano automaticamente. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. Ripristina predefiniti richiede conferma e salva nuovamente i valori iniziali.
+Le modifiche si salvano automaticamente. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. **Reimposta preferenze** richiede conferma e salva nuovamente i valori iniziali.
 
 Il bypass hash funziona solo dopo che un amministratore ha eseguito `winget settings --enable InstallerHashOverride`; fino ad allora WinGet rifiuta l'opzione e OnlyWinget prosegue con la verifica dell'hash. I pacchetti per singolo utente non si possono installare o aggiornare mentre OnlyWinget è eseguito come amministratore: avvialo normalmente.
 
@@ -156,7 +156,7 @@ Il bypass hash funziona solo dopo che un amministratore ha eseguito `winget sett
 flowchart LR
     Settings["Apri Impostazioni"] --> Change["Modifica una preferenza"]
     Change --> Save["Salvataggio automatico"]
-    Settings --> Reset["Ripristina predefiniti"]
+    Settings --> Reset["Reimposta preferenze"]
     Reset --> Confirm["Conferma il ripristino"]
     Confirm --> Save
 ```
@@ -167,4 +167,4 @@ flowchart LR
 
 Per impostazione predefinita, anche nell'edizione portatile, i dati sono in `%LOCALAPPDATA%\OnlyWinget`: database `onlywinget.db`, `settings.json`, `source-preferences-v1.json` e `logs`. I log ruotano a 10 MiB con un massimo di 14 file riconosciuti / 140 MiB dopo scritture riuscite.
 
-In caso di errori di caricamento o di schema non supportato, preserva i file e segui [le istruzioni di recupero](operations.md#workspace-schema-and-unsupported-databases). Per segnalare un problema, indica versione, percorso operativo ed errore come descritto nel [README](../README.md#support).
+In caso di errori di caricamento o di schema non supportato, preserva i file e segui [le istruzioni di recupero](operations.md#workspace-schema-and-unsupported-databases). Per segnalare un problema, indica versione, percorso operativo ed errore come descritto nel [README](../README.md#support). I test unitari offline non qualificano l'installazione reale delle applicazioni, i privilegi di WinGet né l'esecuzione di Windows Update.

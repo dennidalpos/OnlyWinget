@@ -18,9 +18,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-gate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: windows-latest
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -43,6 +48,8 @@ jobs:
 
       - name: Build Gate
         shell: pwsh
+        env:
+          RUN_WINGET_SMOKE: ${{ github.event.inputs.run_winget_smoke }}
         run: |
           $buildGateParameters = @{
             Task = 'Check'
@@ -50,7 +57,7 @@ jobs:
             NonInteractive = $true
           }
 
-          if ('${{ github.event.inputs.run_winget_smoke }}' -eq 'true') {
+          if ($env:RUN_WINGET_SMOKE -eq 'true') {
             $buildGateParameters.RunWingetSmoke = $true
           }
 

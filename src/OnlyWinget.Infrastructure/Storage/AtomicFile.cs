@@ -21,6 +21,9 @@ internal static class AtomicFile
             await using (stream)
             {
                 await write(stream).ConfigureAwait(false);
+                await stream.FlushAsync(token).ConfigureAwait(false);
+                // Reach the disk before the rename, or a power loss can leave an empty file in place of the old one.
+                stream.Flush(flushToDisk: true);
             }
 
             token.ThrowIfCancellationRequested();

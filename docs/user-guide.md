@@ -34,6 +34,20 @@ The example was captured in OnlyWinget 1.0.2 with sample preset data. WinGet was
 
 Import/export uses onlywinget.preset.v1. Import validates the document and resolves packages against enabled sources; duplicate preset names are refused. Generic JSON and native WinGet export are not equivalent formats. Each JSON field must appear only once in its object. For example, a package with both `id` and `ID` is rejected.
 
+~~~mermaid
+flowchart TD
+    Open["Packages → Presets"] --> Choose{"Create, import or select"}
+    Choose -->|"Create"| New["Enter a name"]
+    Choose -->|"Import"| Validate["Validate document and packages"]
+    Choose -->|"Select"| List["Show the active preset"]
+    New --> List
+    Validate -->|"Valid"| List
+    Validate -->|"Error"| Fix["Fix file, name or sources and retry"]
+    List --> Edit["Add, edit or remove entries; export the list"]
+    List --> Select["Select entries to install or uninstall"]
+    Select --> Run["Start the action and review outcomes"]
+~~~
+
 Add/edit/remove entries, export the list, then select packages for the intended install/uninstall action. Persistent editing and preset changes are blocked during an operation. Apply or discard a draft before changing page, mode or preset. If an accepted edit fails to save, fields remain locked and Apply retries that save; do not add the edit again.
 
 The active preset change is automatically saved once accepted. If another instance has saved changes, export any unsaved preset you want to keep, then reopen OnlyWinget to reload the workspace. For other save errors, inspect the error and use Save workspace to retry.
@@ -41,6 +55,19 @@ The active preset change is automatically saved once accepted. If another instan
 ## 2. Search and install
 
 Open **Packages → Search**, enter a name or ID and search using at least one enabled source. Results show name, ID, source, version and publisher when available. Select rows to install directly or add them to the active preset. You can install directly without a preset.
+
+~~~mermaid
+flowchart TD
+    Query["Enter a name or ID and press Search or Enter"] --> Search["Query the enabled sources"]
+    Search --> Results{"Results available?"}
+    Results -->|"No"| Check["Check query, sources and diagnostics"]
+    Check --> Query
+    Results -->|"Yes"| Select["Select one or more rows"]
+    Select --> Install["Install directly"]
+    Select --> Preset["Add to the active preset"]
+    Install --> Outcome["Read outcomes and Activity"]
+    Preset --> Saved["Entries validated and added to the preset"]
+~~~
 
 Read source warnings even when other sources return usable results. Identical searches may use a five-minute in-memory cache. Inspect per-package outcomes and Activity after a change.
 
@@ -98,6 +125,17 @@ Reload the source list to inspect WinGet configuration. If WinGet returns an unr
 | Enable/disable | Saves a local preference without administrator rights |
 | Add/remove/reset | Requires the app running elevated and changes native WinGet configuration |
 
+~~~mermaid
+flowchart TD
+    Sources["Open Sources"] --> Action{"Choose an action"}
+    Action -->|"Enable or disable"| Save["Save the local preference"]
+    Action -->|"Reload or update"| Refresh["Run the command and review the outcome"]
+    Action -->|"Add, remove or reset"| Admin{"App elevated?"}
+    Admin -->|"No"| Restart["Restart as administrator to continue"]
+    Admin -->|"Yes"| Native["Validate input and run WinGet"]
+    Native --> Result["Check the outcome and saved preferences"]
+~~~
+
 Input validation does not replace WinGet's registration/access result. If a native change succeeds but local save fails, reload before retrying. Cancellation does not undo a completed change.
 
 ## 6. Activity and logs
@@ -108,9 +146,18 @@ Open logs instead shows diagnostic messages with filter/copy/export/clear. Clear
 
 ## 7. Settings
 
-Choose system/English/Italian language and system/light/dark theme, confirmations, diagnostics and log level. Preferences include continuing after an error and installer-hash bypass. **WinGet retries** allows zero to three extra attempts per package for transient failures and defaults to one. Packages with unknown installed versions and pinned packages are excluded by default. Enable their respective settings and scan again to include them where supported by WinGet. Changes save automatically. Hash bypass changes WinGet verification and is off by default. Restore defaults asks for confirmation and saves the initial values again.
+Choose system/English/Italian language and system/light/dark theme, confirmations, diagnostics and log level. Preferences include continuing after an error and installer-hash bypass. **WinGet retries** allows zero to three extra attempts per package for transient failures and defaults to one. Packages with unknown installed versions and pinned packages are excluded by default. Enable their respective settings and scan again to include them where supported by WinGet. Changes save automatically. Hash bypass changes WinGet verification and is off by default. **Reset preferences** asks for confirmation and saves the initial values again.
 
 Hash bypass works only after an administrator runs `winget settings --enable InstallerHashOverride`; until then WinGet rejects the switch and OnlyWinget continues with hash validation. Per-user packages cannot be installed or upgraded while OnlyWinget runs as administrator: start it normally.
+
+~~~mermaid
+flowchart LR
+    Settings["Open Settings"] --> Change["Change a preference"]
+    Change --> Save["Automatic save"]
+    Settings --> Reset["Reset preferences"]
+    Reset --> Confirm["Confirm the reset"]
+    Confirm --> Save
+~~~
 
 ## Local data and help
 
