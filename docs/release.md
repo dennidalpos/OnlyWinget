@@ -21,7 +21,7 @@ Run the local gate in an isolated checkout of the candidate. `Check` clears that
 .\scripts\run.ps1 -Task Check -Configuration Release -NonInteractive
 ```
 
-GitHub Actions is currently disabled. The checked-in workflows install Chocolatey package `nsis` version `3.13.0` and verify compiler `v3.13` before running Check. Use NSIS for the local native ownership fixtures and packaging. See the [NSIS release](https://nsis.sourceforge.io/Download).
+On GitHub Actions, the `build-gate` workflow runs on pushes to `main` and on pull requests, and `release-automation` runs on `v*` tags. Both workflows install Chocolatey package `nsis` version `3.13.0` and verify compiler `v3.13` before running Check. Use NSIS for the local native ownership fixtures and packaging. See the [NSIS release](https://nsis.sourceforge.io/Download).
 
 On a clean Windows test host, run the lifecycle test against the candidate installer. The default `AllUsers` scope requires elevation.
 
