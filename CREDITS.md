@@ -98,7 +98,7 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`xunit.core`](https://www.nuget.org/packages/xunit.core/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
 | [`xunit.extensibility.core`](https://www.nuget.org/packages/xunit.extensibility.core/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
 | [`xunit.extensibility.execution`](https://www.nuget.org/packages/xunit.extensibility.execution/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
-| [`xunit.runner.visualstudio`](https://www.nuget.org/packages/xunit.runner.visualstudio/4.0.1) | 4.0.1 | Apache-2.0 | Direct test |
+| [`xunit.runner.visualstudio`](https://www.nuget.org/packages/xunit.runner.visualstudio/4.0.2) | 4.0.2 | Apache-2.0 | Direct test |
 
 ## Runtime, installer and web assets
 
