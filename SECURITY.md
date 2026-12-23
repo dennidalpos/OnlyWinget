@@ -16,4 +16,4 @@ You can expect an acknowledgement within a few days. Confirmed issues are fixed 
 
 - The app runs with `asInvoker` and never restarts itself elevated; source changes and Windows Update installation require an administrator-launched app.
 - Package operations are delegated to the `winget` CLI and the Windows Update Agent; package sources decide what is installed, so enable only trusted sources.
-- GitHub Dependabot security updates, secret scanning with push protection, and private vulnerability reporting are enabled. The repository runs build verification locally while GitHub Actions is disabled.
+- GitHub Dependabot security updates, secret scanning with push protection, and private vulnerability reporting are enabled. Changes are verified locally before a push; GitHub Actions then runs the build gate on `main`, and CodeQL code scanning is active.

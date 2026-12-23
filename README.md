@@ -40,7 +40,7 @@ pwsh -File .\scripts\run.ps1 -Task Build -Configuration Release -NoRestore -NonI
 pwsh -File .\scripts\run.ps1 -Task Dev -Configuration Release -NoRestore -NonInteractive
 ```
 
-Set `ONLYWINGET_SKIP_AUTO_INSTALL=1` to fail instead of installing missing prerequisites. GitHub Actions are disabled: use the local scripts ([script reference](scripts/README.md), [operations](docs/operations.md)).
+Set `ONLYWINGET_SKIP_AUTO_INSTALL=1` to fail instead of installing missing prerequisites. Run the local scripts before pushing ([script reference](scripts/README.md), [operations](docs/operations.md)). GitHub Actions repeats the build gate on pushes to `main` and on pull requests, and builds the [release packages](docs/release.md) from version tags.
 
 ## Support
 

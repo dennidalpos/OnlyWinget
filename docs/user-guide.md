@@ -73,7 +73,7 @@ Read source warnings even when other sources return usable results. Identical se
 
 ## 3. WinGet upgrades
 
-Under **Updates → WinGet**, scan and compare the installed and available versions. Apply selected rows or use **Install all** for all discovered rows. The app asks for confirmation when confirmations are enabled. To recover from an installer-type mismatch, select the affected package and choose **Uninstall and reinstall**. OnlyWinget waits for the old copy to be removed before installing the new one and preserves the outcome of every phase. If a source fails during a scan, its previous rows and selection are kept while the other sources refresh.
+Under **Updates → WinGet**, scan and compare the installed and available versions. Apply selected rows or use **Install all** for all discovered rows. The app asks for confirmation when confirmations are enabled. To recover from an installer-type mismatch, select the affected package and choose **Uninstall and reinstall**. OnlyWinget waits for the old copy to be removed before installing the new one and preserves the outcome of every phase. In 1.0.6, check that the app is present afterwards: the install can be skipped and reported as successful if WinGet still lists the same product name. If the app is missing, install it again. If a source fails during a scan, its previous rows and selection are kept while the other sources refresh.
 
 ~~~mermaid
 flowchart LR
@@ -93,7 +93,7 @@ Cancel requests interruption; it cannot guarantee an active native installer fin
 
 ## 4. Windows Update
 
-Under **Updates → Windows Update**, choose software, drivers, Microsoft Update and optional-update settings separately. Software is selected by default. Select software, drivers or both, then scan and inspect the KB, title and metadata before choosing updates. Like Windows Settings, the scan also searches the other update services registered on the PC, for example the Windows Insider service that delivers cumulative updates on Insider builds; see [update services](operations.md#update-services).
+Under **Updates → Windows Update**, choose software, drivers, Microsoft Update and optional-update settings separately. Software is selected by default. Select software, drivers or both, then scan and inspect the KB, title and metadata before choosing updates. Like Windows Settings, the scan also searches the other update services registered on the PC, for example the Windows Insider service that delivers cumulative updates on Insider builds; see [update services](operations.md#update-services). In 1.0.6 the app does not report when one of these additional services fails, so the list can be incomplete.
 
 **Install all** excludes hidden results and installs the available updates from the current scan. To manage hidden updates, enable **Hidden updates** and scan again. Select rows and use **Hide** or **Show** to change their visibility. Open **History** to review results by category and uninstall eligible entries. If Windows requires a restart, use **Restart** and confirm if prompted. You can cancel a scheduled restart from this page.
 
