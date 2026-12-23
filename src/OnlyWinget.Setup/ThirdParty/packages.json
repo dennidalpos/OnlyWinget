@@ -149,57 +149,57 @@
     "LICENSE.txt",
     "NOTICE.txt"
   ],
-  "Microsoft.Windows.AI.MachineLearning/2.5.96": [
+  "Microsoft.Windows.AI.MachineLearning/2.5.103": [
     "license.txt",
     "ThirdPartyNotices.txt"
   ],
   "Microsoft.Windows.SDK.NET.Ref/10.0.17763.57": [
     "@WindowsSDK.rtf"
   ],
-  "Microsoft.WindowsAppSDK.AI/2.7.0": [
+  "Microsoft.WindowsAppSDK.AI/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.Base/2.7.0": [
+  "Microsoft.WindowsAppSDK.Base/2.7.2": [
     "license.txt",
     "NOTICE.txt"
   ],
-  "Microsoft.WindowsAppSDK.DWrite/2.7.0": [
+  "Microsoft.WindowsAppSDK.DWrite/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.Foundation/2.7.0": [
+  "Microsoft.WindowsAppSDK.Foundation/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.0": [
+  "Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.ML/2.7.0": [
+  "Microsoft.WindowsAppSDK.ML/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.Runtime/2.7.0": [
+  "Microsoft.WindowsAppSDK.Runtime/2.7.2": [
     "license.txt",
     "NOTICE.txt"
   ],
-  "Microsoft.WindowsAppSDK.Search/2.7.0": [
+  "Microsoft.WindowsAppSDK.Search/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.Widgets/2.7.0": [
+  "Microsoft.WindowsAppSDK.Widgets/2.7.2": [
     "license.txt"
   ],
-  "Microsoft.WindowsAppSDK.WinUI/2.7.0": [
+  "Microsoft.WindowsAppSDK.WinUI/2.7.2": [
     "license.txt",
     "NOTICE.txt"
   ],
-  "Microsoft.WindowsAppSDK/2.7.0": [
+  "Microsoft.WindowsAppSDK/2.7.2": [
     "license.txt",
     "NOTICE.txt"
   ],
-  "Serilog.Extensions.Hosting/11.0.0": [
+  "Serilog.Extensions.Hosting/11.0.1": [
     "@Serilog.Extensions.Hosting.LICENSE"
   ],
-  "Serilog.Extensions.Logging/11.0.0": [
+  "Serilog.Extensions.Logging/11.0.1": [
     "@Serilog.Extensions.Logging.LICENSE"
   ],
-  "Serilog/4.4.0": [
+  "Serilog/4.4.2": [
     "@Serilog.LICENSE"
   ],
   "SQLite/3.53.4": [

@@ -5,7 +5,7 @@ Reviewed 2026-11-19 against the repository's project references and NuGet lockfi
 ## Redistribution check
 
 - MIT, BSD-3-Clause and Apache-2.0 components can be used in proprietary software under their respective conditions. Redistribute the required license texts and copyright notices, preserve applicable Apache NOTICE attributions, and carry any required change notices. [Apache License 2.0, section 4](https://www.apache.org/licenses/LICENSE-2.0.html)
-- The Microsoft Windows App SDK 2.7.0 package license permits redistribution of files placed with the application by its NuGet package, including self-contained deployments, subject to its distribution requirements. Review the separate Windows ML terms and SDK redistributable-file terms for the exact Microsoft files that ship. [Windows App SDK 2.7.0 package](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0)
+- The Microsoft Windows App SDK 2.7.2 package license permits redistribution of files placed with the application by its NuGet package, including self-contained deployments, subject to its distribution requirements. Review the separate Windows ML terms and SDK redistributable-file terms for the exact Microsoft files that ship. [Windows App SDK 2.7.2 package](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2)
 - The setup uses the unmodified NSIS 3.13 LZMA module under CPL-1.0 with the NSIS linking exception. It installs the upstream COPYING and corresponding source archive with a source availability notice. [NSIS licenses](https://nsis.sourceforge.io/License) · [NSIS 3.13 source release](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13-src.tar.bz2/download)
 - Both package formats carry the reviewed runtime licenses and notices in `ThirdPartyNotices`. Packaging checks the published runtime graph and the native Windows App SDK build inputs against [the notice manifest](src/OnlyWinget.Setup/ThirdParty/packages.json). The file names prefixed with `@` refer to preserved upstream texts in the manifest directory. Other files are copied byte for byte from the restored package of the declared version.
 - The Windows SDK REDIST list identifies the shipped Windows SDK projection and WinRT runtime assemblies. Windows App SDK and Windows ML package terms cover the files their packages place with the app. The distributor must also meet the applicable Microsoft terms for distributor and end-user agreement, including for a portable ZIP. [Windows SDK REDIST](https://learn.microsoft.com/en-us/legal/windows-sdk/redist) · [Windows SDK terms](https://aka.ms/WinSDKLicenseURL)
@@ -63,23 +63,23 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`Microsoft.TestPlatform.ObjectModel`](https://www.nuget.org/packages/Microsoft.TestPlatform.ObjectModel/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.TestPlatform.TestHost`](https://www.nuget.org/packages/Microsoft.TestPlatform.TestHost/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.Web.WebView2`](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77) | 1.0.3719.77 | BSD-3-Clause terms in LICENSE.txt | Transitive app |
-| [`Microsoft.Windows.AI.MachineLearning`](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96) | 2.5.96 | Microsoft Windows ML Runtime terms | Transitive app |
+| [`Microsoft.Windows.AI.MachineLearning`](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103) | 2.5.103 | Microsoft Windows ML Runtime terms | Transitive app |
 | [`Microsoft.Windows.SDK.BuildTools`](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654) | 10.0.26100.4654 | Microsoft Windows SDK terms | Build/test graph |
 | [`Microsoft.Windows.SDK.BuildTools.MSIX`](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.MSIX/1.7.251221100) | 1.7.251221100 | Microsoft Windows SDK terms | Build/test graph |
-| [`Microsoft.WindowsAppSDK`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Direct app |
-| [`Microsoft.WindowsAppSDK.AI`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Transitive app |
-| [`Microsoft.WindowsAppSDK.Base`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Build/test graph |
-| [`Microsoft.WindowsAppSDK.DWrite`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Build/test graph |
-| [`Microsoft.WindowsAppSDK.Foundation`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Transitive app |
-| [`Microsoft.WindowsAppSDK.InteractiveExperiences`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Transitive app |
-| [`Microsoft.WindowsAppSDK.ML`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.0) | 2.7.0 | Microsoft Windows App SDK and Windows ML terms | Transitive app |
-| [`Microsoft.WindowsAppSDK.Runtime`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Build/test graph |
-| [`Microsoft.WindowsAppSDK.Search`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Transitive app |
-| [`Microsoft.WindowsAppSDK.Widgets`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Transitive app |
-| [`Microsoft.WindowsAppSDK.WinUI`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.0) | 2.7.0 | Microsoft Windows App SDK terms | Transitive app |
-| [`Serilog`](https://www.nuget.org/packages/Serilog/4.4.0) | 4.4.0 | Apache-2.0 | Transitive app |
-| [`Serilog.Extensions.Hosting`](https://www.nuget.org/packages/Serilog.Extensions.Hosting/11.0.0) | 11.0.0 | Apache-2.0 | Direct app |
-| [`Serilog.Extensions.Logging`](https://www.nuget.org/packages/Serilog.Extensions.Logging/11.0.0) | 11.0.0 | Apache-2.0 | Transitive app |
+| [`Microsoft.WindowsAppSDK`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Direct app |
+| [`Microsoft.WindowsAppSDK.AI`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Transitive app |
+| [`Microsoft.WindowsAppSDK.Base`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Build/test graph |
+| [`Microsoft.WindowsAppSDK.DWrite`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Build/test graph |
+| [`Microsoft.WindowsAppSDK.Foundation`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Transitive app |
+| [`Microsoft.WindowsAppSDK.InteractiveExperiences`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Transitive app |
+| [`Microsoft.WindowsAppSDK.ML`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.2) | 2.7.2 | Microsoft Windows App SDK and Windows ML terms | Transitive app |
+| [`Microsoft.WindowsAppSDK.Runtime`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Build/test graph |
+| [`Microsoft.WindowsAppSDK.Search`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Transitive app |
+| [`Microsoft.WindowsAppSDK.Widgets`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Transitive app |
+| [`Microsoft.WindowsAppSDK.WinUI`](https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2) | 2.7.2 | Microsoft Windows App SDK terms | Transitive app |
+| [`Serilog`](https://www.nuget.org/packages/Serilog/4.4.2) | 4.4.2 | Apache-2.0 | Transitive app |
+| [`Serilog.Extensions.Hosting`](https://www.nuget.org/packages/Serilog.Extensions.Hosting/11.0.1) | 11.0.1 | Apache-2.0 | Direct app |
+| [`Serilog.Extensions.Logging`](https://www.nuget.org/packages/Serilog.Extensions.Logging/11.0.1) | 11.0.1 | Apache-2.0 | Transitive app |
 | [`SQLite`](https://www.nuget.org/packages/SQLite/3.53.4) | 3.53.4 | Public domain | Transitive app |
 | [`SQLitePCLRaw.bundle_e_sqlite3`](https://www.nuget.org/packages/SQLitePCLRaw.bundle_e_sqlite3/3.0.5) | 3.0.5 | Apache-2.0 | Direct app |
 | [`SQLitePCLRaw.config.e_sqlite3`](https://www.nuget.org/packages/SQLitePCLRaw.config.e_sqlite3/3.0.5) | 3.0.5 | Apache-2.0 | Transitive app |
@@ -106,7 +106,7 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | --- | --- | --- |
 | .NET runtime for Windows x64 | 10.0.16 | MIT, with third-party notices in the [runtime pack](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.16) |
 | Windows SDK .NET projection pack | 10.0.17763.57 | [Microsoft Windows SDK terms](https://aka.ms/WinSDKLicenseURL), declared by the [projection pack](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.17763.57) |
-| ONNX Runtime | Native DLL reports 1.28.3.20261013.1.1b92d6e | Brought in by [Microsoft Windows ML](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96). Use the Microsoft package terms and accompanying third-party notices for this build. |
+| ONNX Runtime | Native DLL reports 1.28.3.20261013.1.1b92d6e | Brought in by [Microsoft Windows ML](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103). Use the Microsoft package terms and accompanying third-party notices for this build. |
 | NSIS and LZMA | 3.13, `SetCompressor /SOLID lzma` | [zlib/libpng and CPL-1.0](https://nsis.sourceforge.io/License), by component |
 | Inter and Outfit | Google Fonts stylesheets in the landing site | [Inter SIL OFL 1.1](https://github.com/rsms/inter/blob/master/LICENSE.txt), [Outfit SIL OFL 1.1](https://github.com/google/fonts/blob/main/ofl/outfit/OFL.txt) |
 | Font Awesome Free | 6.4.0 via cdnjs | [CC BY 4.0 for icons, SIL OFL 1.1 for fonts and MIT for code](https://github.com/FortAwesome/Font-Awesome/blob/6.4.0/LICENSE.txt) |
@@ -122,7 +122,7 @@ Supplemental source texts come from the package-declared Windows SDK license URL
 | Supplemental text | Source revision |
 | --- | --- |
 | EF Core and Microsoft.Data.Sqlite | [dotnet/dotnet source build](https://github.com/dotnet/dotnet/blob/70751fcf866e05a69b085a8d9e233b5da81aef80/src/efcore/LICENSE.txt) |
-| Serilog 4.4.0 | [Serilog source revision](https://github.com/serilog/serilog/blob/497f80fda4f9e8f98b9c13ba34b1f0530f8c4449/LICENSE) |
-| Serilog.Extensions.Hosting 11.0.0 | [Hosting source revision](https://github.com/serilog/serilog-extensions-hosting/blob/a72731030af7a6e0e44685253a962f0e80cdca61/LICENSE) |
-| Serilog.Extensions.Logging 11.0.0 | [Logging source revision](https://github.com/serilog/serilog-extensions-logging/blob/d7aa43f1400b9934180002035608326b5f387f84/LICENSE) |
+| Serilog 4.4.2 | [Serilog source revision](https://github.com/serilog/serilog/blob/4591c03ab076027498ce064ed89b549e9979f0a6/LICENSE) |
+| Serilog.Extensions.Hosting 11.0.1 | [Hosting source revision](https://github.com/serilog/serilog/blob/4591c03ab076027498ce064ed89b549e9979f0a6/LICENSE) |
+| Serilog.Extensions.Logging 11.0.1 | [Logging source revision](https://github.com/serilog/serilog/blob/4591c03ab076027498ce064ed89b549e9979f0a6/LICENSE) |
 | SQLitePCLRaw 3.0.5 | [SQLitePCLRaw source revision](https://github.com/ericsink/SQLitePCL.raw/blob/ed046114d5a30534e13294d94d78eb73de896ad4/LICENSE.TXT) |
