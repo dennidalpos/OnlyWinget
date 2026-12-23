@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using OnlyWinget.Application.System;
 using OnlyWinget.Application.WindowsUpdate;
 using OnlyWinget.Application.Winget;
@@ -96,13 +97,16 @@ public sealed class PowerShellWindowsUpdateService(
                 updates.Count));
         }
 
+        // A failed outcome keeps the rows of the updates that were already processed.
         var outcome = envelope.Succeeded
             ? WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(
                 envelope.Rows.Select(row => row.ToModel()).ToArray(),
                 result.StandardOutput)
-            : WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(
-                new WindowsUpdateError(envelope.Error ?? "Windows Update install failed.", WindowsUpdateProgressParser.StripMarkerLines(result.StandardError)),
-                result.StandardOutput);
+            : new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(
+                false,
+                envelope.Rows?.Select(row => row.ToModel()).ToArray() ?? [],
+                result.StandardOutput,
+                new WindowsUpdateError(envelope.Error ?? "Windows Update install failed.", WindowsUpdateProgressParser.StripMarkerLines(result.StandardError)));
         return outcome with { Warnings = envelope.ToWarnings() };
     }
 
@@ -129,6 +133,8 @@ public sealed class PowerShellWindowsUpdateService(
         var executable = OnlyWinget.Infrastructure.System.PowerShellExecutableProvider.GetPreferredExecutable();
         var wrappedScript = PowerShellWindowsUpdateJob.Script.Replace("__CANCELLATION_EVENT__", eventName, StringComparison.Ordinal)
             + "\ntry {\n" + script + "\n} finally { $cancellationEvent.Dispose() }";
+        // Indentation is dropped: the encoded script and the selected updates must fit the Windows command line limit.
+        wrappedScript = Regex.Replace(wrappedScript, @"\r?\n *", "\n");
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(wrappedScript));
         ExternalProcessResult result;
         try
@@ -203,6 +209,7 @@ public sealed class PowerShellWindowsUpdateService(
             new WindowsUpdateOptionsDto(
                 criteria,
                 options.IncludeMicrosoftUpdates,
+                options.DownloadOnly,
                 [.. WindowsUpdateServiceTargets.ExcludedServiceIds.Select(id => id.ToLowerInvariant())]),
             JsonOptions);
         return script.Replace("__OPTIONS_JSON__", EscapePowerShellHereString(optionsJson), StringComparison.Ordinal);
@@ -318,6 +325,9 @@ catch {
 $ErrorActionPreference = 'Stop'
 $warnings = @()
 $serviceNames = @{}
+$rows = @()
+$processedGroups = 0
+$state = @{ installed = $false }
 try {
     $options = @'
 __OPTIONS_JSON__
@@ -426,8 +436,8 @@ __SELECTED_JSON__
         }
     }
 
-    $rows = @()
     foreach ($group in $groups) {
+        $state.installed = $false
         $collection = $group.collection
         [Console]::Error.WriteLine("##OWU-PROGRESS##Downloading##0")
         $downloader = $session.CreateUpdateDownloader()
@@ -438,13 +448,31 @@ __SELECTED_JSON__
         }
         [Console]::Error.WriteLine("##OWU-PROGRESS##Downloading##100")
 
+        if ([bool]$options.downloadOnly) {
+            foreach ($item in $group.metadata) {
+                $rows += [pscustomobject]@{
+                    updateId = [string]$item.updateId
+                    revisionNumber = [int]$item.revisionNumber
+                    title = [string]$item.title
+                    succeeded = $true
+                    rebootRequired = $false
+                    resultCode = '2'
+                    hResult = 0
+                    message = 'Downloaded; not installed.'
+                }
+            }
+            $processedGroups++
+            continue
+        }
+
         [Console]::Error.WriteLine("##OWU-PROGRESS##Installing##0")
         $installer = $session.CreateUpdateInstaller()
         $installer.Updates = $collection
-        $install = Invoke-OnlyWingetUpdateJob -Begin { param($callback, $progressCallback) $installer.BeginInstall($progressCallback, $callback, $null) } -End { param($job) $installer.EndInstall($job) }
+        $install = Invoke-OnlyWingetUpdateJob -Begin { param($callback, $progressCallback) $installer.BeginInstall($progressCallback, $callback, $null) } -End { param($job) $state.installed = $true; $installer.EndInstall($job) }
         [Console]::Error.WriteLine("##OWU-PROGRESS##Installing##100")
         for ($index = 0; $index -lt $collection.Count; $index++) {
             $updateResult = $install.GetUpdateResult($index)
+            if ($null -eq $updateResult.ResultCode) { throw 'Windows Update returned no result for an update.' }
             $item = $group.metadata[$index]
             $succeeded = $updateResult.ResultCode -eq 2
             $rows += [pscustomobject]@{
@@ -457,6 +485,7 @@ __SELECTED_JSON__
                 hResult = [int]$updateResult.HResult
             }
         }
+        $processedGroups++
     }
 
     [pscustomobject]@{
@@ -467,10 +496,15 @@ __SELECTED_JSON__
     } | ConvertTo-Json -Depth 8 -Compress
 }
 catch {
+    # Rows already collected describe real changes: return them with the error.
+    $message = $_.Exception.Message
+    if ($state.installed) { $message += ' The installation had already ended, but not all its results could be read.' }
+    if ($processedGroups -gt 0) { $message += ' Updates from an earlier service were already processed; check Windows Update before retrying.' }
+    elseif ($state.installed) { $message += ' Check Windows Update before retrying.' }
     [pscustomobject]@{
         succeeded = $false
-        rows = @()
-        error = $_.Exception.Message
+        rows = $rows
+        error = $message
         warnings = $warnings
     } | ConvertTo-Json -Depth 8 -Compress
 }
@@ -502,6 +536,7 @@ catch {
     private sealed record WindowsUpdateOptionsDto(
         [property: JsonPropertyName("criteria")] string Criteria,
         [property: JsonPropertyName("includeMicrosoftUpdates")] bool IncludeMicrosoftUpdates,
+        [property: JsonPropertyName("downloadOnly")] bool DownloadOnly,
         [property: JsonPropertyName("excludedServiceIds")] IReadOnlyList<string> ExcludedServiceIds);
 
     private sealed record WindowsUpdateItemDto(
@@ -536,7 +571,8 @@ catch {
         [property: JsonPropertyName("succeeded")] bool Succeeded,
         [property: JsonPropertyName("rebootRequired")] bool RebootRequired,
         [property: JsonPropertyName("resultCode")] string ResultCode,
-        [property: JsonPropertyName("hResult")] int HResult)
+        [property: JsonPropertyName("hResult")] int HResult,
+        [property: JsonPropertyName("message")] string? Message = null)
     {
         public WindowsUpdateInstallResult ToModel() =>
             new(
@@ -545,6 +581,6 @@ catch {
                 Succeeded,
                 RebootRequired,
                 ResultCode,
-                WindowsUpdateErrorCodes.Describe(HResult));
+                Message ?? WindowsUpdateErrorCodes.Describe(HResult));
     }
 }
