@@ -4,8 +4,10 @@ internal static class PowerShellWindowsUpdateJob
 {
     // The callback runs on COM threads without entering a PowerShell runspace.
     // Keep the source compatible with Windows PowerShell 5.1's C# compiler.
+    // The app reads UTF-8, but Windows PowerShell writes the console code page unless it is told otherwise.
     internal const string Script = """
 $ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;

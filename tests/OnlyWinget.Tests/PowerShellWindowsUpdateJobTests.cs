@@ -32,6 +32,19 @@ public sealed class PowerShellWindowsUpdateJobTests
         }
     }
 
+    [Fact]
+    public async Task NonAsciiTextIsReadBackUnchanged()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+
+        // Windows PowerShell writes the console code page by default, for example 850, while the app reads UTF-8.
+        var result = await CreateService().RunPowerShellAsync(
+            "'Qualità € 日本'; [Console]::Error.WriteLine('Perché')", CancellationToken.None);
+
+        Assert.Equal("Qualità € 日本", result.StandardOutput.Trim());
+        Assert.Contains("Perché", result.StandardError, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

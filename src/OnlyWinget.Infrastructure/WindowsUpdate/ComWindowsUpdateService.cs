@@ -170,8 +170,7 @@ public sealed class ComWindowsUpdateService(
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 logger?.LogError(ex, "Windows Update COM install failed; automatic retry is disabled to avoid repeating installation.");
-                var message = ex is COMException com ? WindowsUpdateErrorCodes.Describe(com.HResult) ?? ex.Message : ex.Message;
-                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new WindowsUpdateError(message), string.Empty) with { Warnings = warnings };
+                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new WindowsUpdateError(DescribeFailure(ex)), string.Empty) with { Warnings = warnings };
             }
         }
 
@@ -330,7 +329,7 @@ public sealed class ComWindowsUpdateService(
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Windows Update ProgID type instantiation.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
-    private static async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>?> InstallNativeComAsync(
+    private async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>?> InstallNativeComAsync(
         IReadOnlyList<WindowsUpdateIdentity> targetUpdates,
         WindowsUpdateOptions options,
         List<WindowsUpdateServiceWarning> warnings,
@@ -365,26 +364,17 @@ public sealed class ComWindowsUpdateService(
                 }
             }
 
-            var results = new List<WindowsUpdateInstallResult>();
-            foreach (var group in groups)
+            var outcome = await ProcessInstallGroupsAsync(
+                groups,
+                (group, token) => DownloadAndInstallAsync(group, options, targetUpdates.Count, progress, token),
+                options.DownloadOnly ? "COM Native Download Completed" : "COM Native Install Completed",
+                logger, cancellationToken).ConfigureAwait(false);
+            if (outcome.Succeeded)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var groupOutcome = await DownloadAndInstallAsync(group, options, targetUpdates.Count, progress, cancellationToken).ConfigureAwait(false);
-                if (groupOutcome.Error is not null)
-                {
-                    // Earlier groups may already be installed: report them together with the failure.
-                    return results.Count == 0
-                        ? groupOutcome
-                        : new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(false, results, string.Empty,
-                            new WindowsUpdateError($"{groupOutcome.Error.Message} Updates from an earlier service were already processed; check Windows Update before retrying."));
-                }
-
-                results.AddRange(groupOutcome.Rows);
+                progress?.Report(new OperationProgress("WindowsUpdate", WingetProgressPhase.Completed, 100, targetUpdates.Count, targetUpdates.Count));
             }
 
-            progress?.Report(new OperationProgress("WindowsUpdate", WingetProgressPhase.Completed, 100, targetUpdates.Count, targetUpdates.Count));
-            return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results,
-                options.DownloadOnly ? "COM Native Download Completed" : "COM Native Install Completed");
+            return outcome;
         }
         finally
         {
@@ -394,6 +384,50 @@ public sealed class ComWindowsUpdateService(
             }
         }
     }
+
+    /// <summary>
+    /// Processes one group at a time and stops at the first failure. Earlier groups may already be installed, so their
+    /// rows are returned with the failure, also when the later group throws. A first group that throws has no rows to
+    /// keep: the exception reaches the caller, which decides whether the PowerShell fallback is safe.
+    /// </summary>
+    internal static async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> ProcessInstallGroupsAsync(
+        IReadOnlyList<InstallGroup> groups,
+        Func<InstallGroup, CancellationToken, Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>>> process,
+        string completedOutput,
+        ILogger? logger,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<WindowsUpdateInstallResult>();
+        foreach (var group in groups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> outcome;
+            try
+            {
+                outcome = await process(group, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (results.Count > 0 && ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                logger?.LogError(ex, "Windows Update COM install failed after {Count} updates from earlier services were processed.", results.Count);
+                outcome = WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new WindowsUpdateError(DescribeFailure(ex)), string.Empty);
+            }
+
+            if (outcome.Error is not null)
+            {
+                return results.Count == 0
+                    ? outcome
+                    : new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(false, results, string.Empty,
+                        new WindowsUpdateError($"{outcome.Error.Message} Updates from an earlier service were already processed; check Windows Update before retrying."));
+            }
+
+            results.AddRange(outcome.Rows);
+        }
+
+        return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, completedOutput);
+    }
+
+    private static string DescribeFailure(Exception exception) =>
+        exception is COMException com ? WindowsUpdateErrorCodes.Describe(com.HResult) ?? exception.Message : exception.Message;
 
     internal sealed record InstallGroup(object Session, object Collection, List<(string Title, WindowsUpdateIdentity Identity)> Items);
 
