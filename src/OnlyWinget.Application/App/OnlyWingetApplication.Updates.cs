@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OnlyWinget.Application.Activity;
 using OnlyWinget.Application.System;
 using OnlyWinget.Application.Winget;
@@ -9,6 +10,10 @@ namespace OnlyWinget.Application.App;
 
 public sealed partial class OnlyWingetApplication
 {
+    // Settable so tests do not wait in real time.
+    internal TimeSpan ReinstallNameWaitLimit { get; set; } = TimeSpan.FromSeconds(60);
+    internal TimeSpan ReinstallNamePollInterval { get; set; } = TimeSpan.FromSeconds(3);
+
     public async Task<ApplicationActionResult> RefreshUpdatesAsync(CancellationToken callerCancellationToken)
     {
         return await RunAsync(
@@ -181,8 +186,10 @@ public sealed partial class OnlyWingetApplication
                 var install = new PackageSelection(target.Package, PackageAction.Install);
                 try
                 {
+                    await WaitForNameRemovalAsync(target, token).ConfigureAwait(false);
+                    // The old copy is gone by id: a same-named entry must not turn the install into "already present".
                     await ExecutePlanCoreAsync(new OperationPlan($"Reinstall {target.Package.Id}: install", [install]),
-                        token, progress, mapProgress: update => MapProgress(update, 1)).ConfigureAwait(false);
+                        token, progress, mapProgress: update => MapProgress(update, 1), checkInstalledByName: false).ConfigureAwait(false);
                 }
                 catch (InvalidOperationException)
                 {
@@ -238,6 +245,33 @@ public sealed partial class OnlyWingetApplication
 
             await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    // Best effort: lets the old entry leave the installed list before installing, without ever blocking the install.
+    private async Task WaitForNameRemovalAsync(PackageUpdate target, CancellationToken cancellationToken)
+    {
+        // The name from the update row is the installed entry's own; it falls back to the id when winget gives none.
+        if (string.IsNullOrWhiteSpace(target.Name) ||
+            string.Equals(target.Name, target.Package.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ReinstallNameWaitLimit);
+        try
+        {
+            while ((await packageResolver.FindInstalledByNameAsync(target.Name, limit.Token).ConfigureAwait(false)).IsInstalled)
+            {
+                await Task.Delay(ReinstallNamePollInterval, limit.Token).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            appLogger?.LogDebug("Name removal wait ended for {PackageId}: {Message}", target.Package.Id, exception.Message);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     public async Task<ApplicationActionResult> ScanWindowsUpdatesAsync(

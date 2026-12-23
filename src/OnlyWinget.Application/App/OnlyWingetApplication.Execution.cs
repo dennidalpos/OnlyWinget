@@ -62,7 +62,8 @@ public sealed partial class OnlyWingetApplication
         CancellationToken cancellationToken,
         IProgress<OperationProgress>? progress,
         bool removeCompletedUpdates = true,
-        Func<OperationProgress, OperationProgress>? mapProgress = null)
+        Func<OperationProgress, OperationProgress>? mapProgress = null,
+        bool checkInstalledByName = true)
     {
         if (!plan.HasWork)
         {
@@ -93,7 +94,7 @@ public sealed partial class OnlyWingetApplication
                     if (selection.Action is PackageAction.Install or PackageAction.Upgrade)
                     {
                         var installedStatus = await packageResolver.CheckInstalledStatusAsync(validated.Package, cancellationToken).ConfigureAwait(false);
-                        if (!installedStatus.IsInstalled && selection.Action == PackageAction.Install &&
+                        if (checkInstalledByName && !installedStatus.IsInstalled && selection.Action == PackageAction.Install &&
                             !string.IsNullOrWhiteSpace(validated.Name) &&
                             !string.Equals(validated.Name, validated.Package.Id, StringComparison.OrdinalIgnoreCase))
                         {

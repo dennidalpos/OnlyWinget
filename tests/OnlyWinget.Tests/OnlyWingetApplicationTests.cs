@@ -2125,6 +2125,100 @@ public sealed class OnlyWingetApplicationTests
         Assert.Equal(first, Assert.Single(app.State.Updates).Package);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReinstallInstallsWhenTheNameStaysListedForTheWholeWait(bool installFails)
+    {
+        var resolver = ReinstallNameResolver();
+        resolver.InstalledByName["Google Chrome"] = ("ARP\\Machine\\X86\\Google Chrome", "158.0");
+        var package = new PackageIdentity("Google.Chrome", "winget");
+        var app = await CreateReinstallApplicationAsync(resolver,
+            installFails ? package : new PackageIdentity("Audit.Other", "winget"));
+        app.ReinstallNameWaitLimit = TimeSpan.FromMilliseconds(200);
+
+        var result = await app.ReinstallSelectedUpdatesAsync(CancellationToken.None);
+
+        Assert.Equal(!installFails, result.Succeeded);
+        var install = Assert.Single(app.State.LastOperationResults, row => row.Selection.Action == PackageAction.Install);
+        Assert.True(install.AttemptCount > 0);
+        Assert.Equal(!installFails, install.Succeeded);
+        Assert.Equal(installFails ? 1 : 0, app.State.Updates.Count);
+        Assert.NotEmpty(resolver.NameProbes);
+        Assert.All(resolver.NameProbes, name => Assert.Equal("Google Chrome", name));
+    }
+
+    [Fact]
+    public async Task ReinstallInstallsAsSoonAsTheNameDisappears()
+    {
+        var resolver = ReinstallNameResolver();
+        resolver.InstalledByName["Google Chrome"] = ("Google.Chrome.EXE", "158.0");
+        resolver.OnNameProbe = () =>
+        {
+            if (resolver.NameProbes.Count == 2) resolver.InstalledByName.Clear();
+        };
+        var app = await CreateReinstallApplicationAsync(resolver);
+
+        var result = await app.ReinstallSelectedUpdatesAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(2, resolver.NameProbes.Count);
+        var install = Assert.Single(app.State.LastOperationResults, row => row.Selection.Action == PackageAction.Install);
+        Assert.True(install.AttemptCount > 0);
+    }
+
+    [Fact]
+    public async Task ReinstallInstallsWhenTheNameProbeFails()
+    {
+        var resolver = ReinstallNameResolver();
+        resolver.OnNameProbe = () => throw new InvalidOperationException("Synthetic probe failure.");
+        var app = await CreateReinstallApplicationAsync(resolver);
+
+        var result = await app.ReinstallSelectedUpdatesAsync(CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Single(resolver.NameProbes);
+        var install = Assert.Single(app.State.LastOperationResults, row => row.Selection.Action == PackageAction.Install);
+        Assert.True(install.AttemptCount > 0);
+    }
+
+    [Fact]
+    public async Task ReinstallCancelledDuringTheNameWaitReportsTheInterruption()
+    {
+        var resolver = ReinstallNameResolver();
+        resolver.InstalledByName["Google Chrome"] = ("Google.Chrome.EXE", "158.0");
+        using var cancellation = new CancellationTokenSource();
+        resolver.OnNameProbe = cancellation.Cancel;
+        var app = await CreateReinstallApplicationAsync(resolver);
+
+        var result = await app.ReinstallSelectedUpdatesAsync(cancellation.Token).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(result.Succeeded);
+        Assert.DoesNotContain(app.State.LastOperationResults, row => row.Selection.Action == PackageAction.Install);
+        Assert.Contains(app.State.Activity, entry => entry.Severity == ActivitySeverity.Error &&
+            entry.Message.Contains("previous version was uninstalled", StringComparison.Ordinal));
+    }
+
+    private static StubPackageResolver ReinstallNameResolver() => new(
+        new PackageResolution(new PackageIdentity("Google.Chrome", "winget"), "Google Chrome", "159.0", "Google LLC", true, null));
+
+    // Leaves one update that needs reinstalling selected, with a short name poll.
+    private static async Task<OnlyWingetApplication> CreateReinstallApplicationAsync(
+        StubPackageResolver resolver, PackageIdentity? failingInstall = null)
+    {
+        var package = new PackageIdentity("Google.Chrome", "winget");
+        var app = CreateApplication(resolver: resolver,
+            updates: new StubUpdateLoader(new PackageUpdate(package, "Google Chrome", "158.0", "159.0")),
+            executor: new ReinstallTestExecutor(failingInstall ?? new PackageIdentity("Audit.Other", "winget")));
+        app.ReinstallNamePollInterval = TimeSpan.FromMilliseconds(10);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        await app.RefreshUpdatesAsync(CancellationToken.None);
+        app.ToggleAllUpdates();
+        Assert.False((await app.ApplySelectedUpdatesAsync(CancellationToken.None)).Succeeded);
+        return app;
+    }
+
     [Fact]
     public async Task PartialRefreshPreservesFailedSourceRowsEvenWhenSuccessfulSourceReturnsNone()
     {
@@ -2337,10 +2431,12 @@ public sealed class OnlyWingetApplicationTests
 
         public Dictionary<string, (string Id, string Version)> InstalledByName { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<string> NameProbes { get; } = [];
+        public Action? OnNameProbe { get; set; }
 
         public Task<PackageInstalledStatus> FindInstalledByNameAsync(string name, CancellationToken cancellationToken)
         {
             NameProbes.Add(name);
+            OnNameProbe?.Invoke();
             return Task.FromResult(InstalledByName.TryGetValue(name, out var entry)
                 ? new PackageInstalledStatus(true, entry.Version, entry.Id)
                 : new PackageInstalledStatus(false, null));

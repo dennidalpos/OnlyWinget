@@ -70,7 +70,7 @@ L'installazione diretta non richiede un preset. Un errore di una sorgente può l
 
 ## 3. Aggiornare le applicazioni WinGet
 
-In **Aggiornamenti → WinGet**, avvia una scansione e confronta la versione installata con quella disponibile. Applica le righe selezionate oppure usa **Installa tutti** per tutti i risultati rilevati. L'app chiede conferma se le conferme sono abilitate. Se il tipo di programma di installazione è cambiato, seleziona il pacchetto interessato e scegli **Disinstalla e reinstalla**. OnlyWinget attende la rimozione della copia precedente prima di installare quella nuova e conserva gli esiti di ogni fase. Nella versione 1.0.6, al termine controlla che l'app sia presente: l'installazione può essere saltata e risultare riuscita se WinGet elenca ancora lo stesso nome di prodotto. Se l'app manca, installala di nuovo. Se una sorgente non risponde durante la scansione, l’app conserva le sue righe precedenti e la selezione mentre aggiorna le altre sorgenti.
+In **Aggiornamenti → WinGet**, avvia una scansione e confronta la versione installata con quella disponibile. Applica le righe selezionate oppure usa **Installa tutti** per tutti i risultati rilevati. L'app chiede conferma se le conferme sono abilitate. Se il tipo di programma di installazione è cambiato, seleziona il pacchetto interessato e scegli **Disinstalla e reinstalla**. OnlyWinget attende la rimozione della copia precedente, poi fino a 60 secondi che il suo nome sparisca dall’elenco delle app installate, installa quella nuova anche se il nome è ancora presente e conserva gli esiti di ogni fase. Se una sorgente non risponde durante la scansione, l’app conserva le sue righe precedenti e la selezione mentre aggiorna le altre sorgenti.
 
 ```mermaid
 flowchart TD
