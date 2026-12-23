@@ -38,6 +38,15 @@ public sealed class SelectionState<TKey>
         }
     }
 
+    /// <summary>Replaces the available keys, keeps the current choices and selects only the keys that were not available before.</summary>
+    public void UpdateAvailable(IEnumerable<TKey> keys)
+    {
+        var updated = keys.ToArray();
+        var added = updated.Where(key => !available.Contains(key)).ToArray();
+        ReplaceAvailable(updated);
+        selected.UnionWith(added);
+    }
+
     public void ClearSelection()
     {
         selected.Clear();

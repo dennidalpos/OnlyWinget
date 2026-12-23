@@ -159,7 +159,12 @@ public sealed partial class OnlyWingetApplication
             var packages = active.Packages
                 .Select(package => package == current ? validated.Package : package)
                 .ToArray();
-            ReplacePreset(active.Name, new Preset(active.Name, packages), active.Name);
+            UpdateState(() =>
+            {
+                var wasIncluded = presetInstallSelection.IsSelected(current);
+                ReplacePreset(active.Name, new Preset(active.Name, packages), active.Name);
+                presetInstallSelection.SetSelected(validated.Package, wasIncluded);
+            });
             AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Package updated", validated.Package.Id);
         }, "Unable to validate the package.").ConfigureAwait(false);
 
@@ -303,7 +308,8 @@ public sealed partial class OnlyWingetApplication
             .Select(preset => PresetNameEquals(preset.Name, oldName) ? replacement : preset)
             .ToArray();
         workspace = NormalizeWorkspace(new WorkspaceState(presets, activeName));
-        RefreshPresetSelection();
+        // Editing the active preset must not select again the packages the user left out.
+        presetInstallSelection.UpdateAvailable(ActivePreset?.Packages ?? []);
     });
 
     private void RefreshPresetSelection()

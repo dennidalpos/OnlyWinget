@@ -1152,6 +1152,44 @@ public sealed class OnlyWingetApplicationTests
     }
 
     [Fact]
+    public async Task EditingAPresetKeepsThePackagesTheUserLeftOut()
+    {
+        PackageIdentity Id(string id) => new(id, "winget");
+        PackageIdentity[] all = [Id("A.Pkg"), Id("B.Pkg"), Id("C.Pkg"), Id("D.Pkg"), Id("E.Pkg"), Id("F.Pkg")];
+        var executor = new RecordingOperationExecutor(new OperationExecutionSummary([]));
+        var resolver = new StubPackageResolver(
+            [.. all.Select(package => new PackageResolution(package, package.Id, "1.0", "Publisher", true, null))]);
+        var app = CreateApplication(executor: executor, resolver: resolver);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        string[] Selected() => [.. app.State.SelectedPresetPackages.Select(package => package.Id).Order()];
+        app.AddPreset("Default");
+        Assert.True((await app.AddPackagesToActivePresetAsync(all[..3], CancellationToken.None)).Succeeded);
+        app.SetPresetPackagesInclusion([Id("A.Pkg"), Id("B.Pkg")], false);
+
+        // A new package is included, the skipped ones stay out.
+        Assert.True((await app.AddPackageToActivePresetAsync(Id("D.Pkg"), CancellationToken.None)).Succeeded);
+        Assert.Equal(["C.Pkg", "D.Pkg"], Selected());
+
+        // An edited package keeps the choice made for the one it replaces.
+        Assert.True((await app.ReplacePackageInActivePresetAsync(Id("A.Pkg"), Id("E.Pkg"), CancellationToken.None)).Succeeded);
+        Assert.Equal(["C.Pkg", "D.Pkg"], Selected());
+        Assert.True((await app.ReplacePackageInActivePresetAsync(Id("C.Pkg"), Id("F.Pkg"), CancellationToken.None)).Succeeded);
+        Assert.Equal(["D.Pkg", "F.Pkg"], Selected());
+
+        Assert.True(app.RenameActivePreset("Renamed").Succeeded);
+        Assert.Equal(["D.Pkg", "F.Pkg"], Selected());
+        await app.ApplyActivePresetAsync(PackageAction.Install, CancellationToken.None);
+        Assert.Equal(["D.Pkg", "F.Pkg"], executor.LastPlan?.Selections.Select(selection => selection.Package.Id).Order());
+
+        // Removing twice must not empty the preset.
+        Assert.True(app.RemoveSelectedPackagesFromActivePreset().Succeeded);
+        Assert.Empty(Selected());
+        Assert.False(app.RemoveSelectedPackagesFromActivePreset().Succeeded);
+        Assert.Equal(["B.Pkg", "E.Pkg"], app.State.ActivePreset?.Packages.Select(package => package.Id).Order());
+    }
+
+    [Fact]
     public async Task PresetInstallPlansIncludeAllByDefaultAndExcludeSkipped()
     {
         var executor = new RecordingOperationExecutor(new OperationExecutionSummary([]));

@@ -677,6 +677,9 @@ public sealed partial class OnlyWingetTable : UserControl
         return sb.ToString();
     }
 
+    private bool IsItemSelected(object item) =>
+        GetCachedGetter(item.GetType(), SelectionBindingPath)?.Invoke(item) is true;
+
     internal void ToggleItemSelection(object item)
     {
         var isShiftPressed = IsKeyDown(Windows.System.VirtualKey.Shift);
@@ -684,51 +687,42 @@ public sealed partial class OnlyWingetTable : UserControl
 
         if (isShiftPressed)
         {
-            var index = filteredItems.IndexOf(item);
-            if (index >= 0)
+            var anchor = lastClickedItem;
+            if (anchor == null && Rows.SelectedItems.Count > 0) anchor = Rows.SelectedItems[^1];
+
+            if (TableRangeSelection.Resolve(filteredItems, item, anchor, GetItemKey, IsItemSelected, keepOthers: isCtrlPressed) is { } range)
             {
-                var anchor = lastClickedItem;
-                if (anchor == null && Rows.SelectedItems.Count > 0) anchor = Rows.SelectedItems[^1];
-                var anchorIndex = anchor != null ? filteredItems.IndexOf(anchor) : 0;
-
-                if (anchorIndex >= 0)
+                isSyncingSelection = true;
+                try
                 {
-                    int start = Math.Min(anchorIndex, index);
-                    int end = Math.Max(anchorIndex, index);
-
-                    var itemsToSelect = new List<object>();
-                    for (int i = start; i <= end; i++)
+                    if (!isCtrlPressed)
                     {
-                        itemsToSelect.Add(filteredItems[i]);
+                        Rows.SelectedItems.Clear();
                     }
-
-                    isSyncingSelection = true;
-                    try
+                    foreach (var it in range.Select)
                     {
-                        if (!isCtrlPressed)
+                        if (!Rows.SelectedItems.Contains(it))
                         {
-                            Rows.SelectedItems.Clear();
-                        }
-                        foreach (var it in itemsToSelect)
-                        {
-                            if (!Rows.SelectedItems.Contains(it))
-                            {
-                                Rows.SelectedItems.Add(it);
-                            }
+                            Rows.SelectedItems.Add(it);
                         }
                     }
-                    finally
-                    {
-                        isSyncingSelection = false;
-                    }
-
-                    DispatcherQueue.TryEnqueue(() =>
-                    {
-                        BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs(itemsToSelect, true));
-                    });
-                    lastClickedItem = item;
-                    return;
                 }
+                finally
+                {
+                    isSyncingSelection = false;
+                }
+
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    // The cleared rows raised no event: report them too, or they stay selected in the model.
+                    if (range.Deselect.Count > 0)
+                    {
+                        BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs(range.Deselect, false));
+                    }
+                    BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs(range.Select, true));
+                });
+                lastClickedItem = item;
+                return;
             }
         }
 
