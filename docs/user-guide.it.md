@@ -165,6 +165,6 @@ flowchart LR
 
 ## Dati locali e assistenza
 
-Per impostazione predefinita, anche nell'edizione portatile, i dati sono in `%LOCALAPPDATA%\OnlyWinget`: database `onlywinget.db`, `settings.json`, `source-preferences-v1.json` e `logs`. I log ruotano a 10 MiB con un massimo di 14 file riconosciuti / 140 MiB dopo scritture riuscite.
+Per impostazione predefinita, anche nell'edizione portatile, i dati sono in `%LOCALAPPDATA%\OnlyWinget`: database `onlywinget.db`, `settings.json`, `source-preferences-v1.json` e `logs`. I log ruotano a 10 MiB con un massimo di 14 file riconosciuti / 140 MiB dopo scritture riuscite. Se all'avvio `settings.json` è bloccato e resta illeggibile dopo alcuni brevi tentativi, l'app parte con le impostazioni predefinite e, prima del primo salvataggio, copia il file in `settings.json.unread-<data-ora>`; se la copia non riesce, non viene salvato nulla. Un `settings.json` che non è JSON valido viene rinominato in `settings.json.corrupt-<data-ora>`.
 
 In caso di errori di caricamento o di schema non supportato, preserva i file e segui [le istruzioni di recupero](operations.md#workspace-schema-and-unsupported-databases). Per segnalare un problema, indica versione, percorso operativo ed errore come descritto nel [README](../README.md#support). I test unitari offline non qualificano l'installazione reale delle applicazioni, i privilegi di WinGet né l'esecuzione di Windows Update.

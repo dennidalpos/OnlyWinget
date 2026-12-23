@@ -161,6 +161,6 @@ flowchart LR
 
 ## Local data and help
 
-By default both installed and portable distributions store data in LocalAppData/OnlyWinget: onlywinget.db, settings.json, source-preferences-v1.json and logs. Logs rotate at 10 MiB with at most 14 recognized files/140 MiB after successful writes.
+By default both installed and portable distributions store data in LocalAppData/OnlyWinget: onlywinget.db, settings.json, source-preferences-v1.json and logs. Logs rotate at 10 MiB with at most 14 recognized files/140 MiB after successful writes. If `settings.json` is locked at startup and still cannot be read after a short retry, the app starts with the default settings and copies the file to `settings.json.unread-<date-time>` before the first save; if the copy fails, nothing is saved. A `settings.json` that is not valid JSON is renamed to `settings.json.corrupt-<date-time>`.
 
 Preserve files on a load failure or unsupported schema and follow [workspace recovery](operations.md#workspace-schema-and-unsupported-databases). For support provide the version, operation and sanitized error as described in the [README](../README.md#support). Offline unit tests do not qualify real application installation, WinGet privileges or Windows Update execution.

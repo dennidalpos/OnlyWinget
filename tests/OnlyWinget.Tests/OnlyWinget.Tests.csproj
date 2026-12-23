@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\OnlyWinget\TextResources.cs" Link="Presentation\TextResources.cs" />
+    <Compile Include="..\..\src\OnlyWinget\Services\AppSettings.cs" Link="Services\AppSettings.cs" />
+    <Compile Include="..\..\src\OnlyWinget\Services\IAppSettingsService.cs" Link="Services\IAppSettingsService.cs" />
+    <Compile Include="..\..\src\OnlyWinget\Services\JsonAppSettingsService.cs" Link="Services\JsonAppSettingsService.cs" />
     <ProjectReference Include="..\..\src\OnlyWinget.Application\OnlyWinget.Application.csproj" />
     <ProjectReference Include="..\..\src\OnlyWinget.Domain\OnlyWinget.Domain.csproj" />
     <ProjectReference Include="..\..\src\OnlyWinget.Infrastructure\OnlyWinget.Infrastructure.csproj" />

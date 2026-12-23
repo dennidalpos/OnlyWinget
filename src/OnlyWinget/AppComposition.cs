@@ -28,6 +28,7 @@ internal static class AppComposition
         var settings = new JsonAppSettingsService(JsonAppSettingsService.DefaultFilePath);
         AppDiagnostics.Configure(settings.Current.DiagnosticLogging,
             Enum.TryParse<AppLogLevel>(settings.Current.LogLevel, out var level) ? level : AppLogLevel.Information);
+        if (settings.LoadWarning is { } loadWarning) AppDiagnostics.Write(AppLogLevel.Warning, loadWarning);
 
         var builder = Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
             // Shortcuts and launchers can start the process from any folder; pin the content root to the app folder.
