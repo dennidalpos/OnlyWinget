@@ -1,6 +1,6 @@
 # Third-party credits
 
-Reviewed 2026-11-19 against the repository's project references and NuGet lockfiles and the self-contained 1.0.3 `win-x64` build from `fc95e1f`. OnlyWinget's own code remains subject to the [project license](LICENSE). The terms below apply to their respective third-party components.
+Reviewed 2026-12-23 against the repository's project references and NuGet lockfiles and the self-contained 1.0.7 `win-x64` build. OnlyWinget's own code remains subject to the [project license](LICENSE). The terms below apply to their respective third-party components.
 
 ## Redistribution check
 
