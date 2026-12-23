@@ -142,6 +142,7 @@ public sealed class ComWindowsUpdateService(
     {
         ArgumentNullException.ThrowIfNull(updates);
         cancellationToken.ThrowIfCancellationRequested();
+        var warnings = new List<WindowsUpdateServiceWarning>();
 
         if (OperatingSystem.IsWindows() && updates.Count > 0)
         {
@@ -150,11 +151,11 @@ public sealed class ComWindowsUpdateService(
                 var sessionType = Type.GetTypeFromProgID(ProgId);
                 if (sessionType is not null)
                 {
-                    var outcome = await Task.Run(() => InstallNativeComAsync(updates, options, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    var outcome = await Task.Run(() => InstallNativeComAsync(updates, options, warnings, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
                     if (outcome is not null)
                     {
                         logger?.LogInformation("Windows Update COM installation returned {Count} results; successful outcome: {Succeeded}.", outcome.Rows.Count, outcome.Succeeded);
-                        return outcome;
+                        return outcome with { Warnings = warnings };
                     }
                 }
             }
@@ -170,7 +171,7 @@ public sealed class ComWindowsUpdateService(
             {
                 logger?.LogError(ex, "Windows Update COM install failed; automatic retry is disabled to avoid repeating installation.");
                 var message = ex is COMException com ? WindowsUpdateErrorCodes.Describe(com.HResult) ?? ex.Message : ex.Message;
-                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new WindowsUpdateError(message), string.Empty);
+                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new WindowsUpdateError(message), string.Empty) with { Warnings = warnings };
             }
         }
 
@@ -182,52 +183,37 @@ public sealed class ComWindowsUpdateService(
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     private async Task<WindowsUpdateOperationOutcome<WindowsUpdateItem>?> ScanNativeComAsync(WindowsUpdateOptions options, CancellationToken cancellationToken)
     {
-        var sessionType = Type.GetTypeFromProgID(ProgId);
-        if (sessionType is null) return null;
+        if (Type.GetTypeFromProgID(ProgId) is null) return null;
 
-        object? sessionObj = null;
-        try
-        {
-            dynamic session = Activator.CreateInstance(sessionType)!;
-            sessionObj = (object)session;
-
-            var items = new List<WindowsUpdateItem>();
-            var seen = new HashSet<WindowsUpdateIdentity>();
-            foreach (var serviceId in ResolveSearchTargets())
+        var items = new List<WindowsUpdateItem>();
+        var seen = new HashSet<WindowsUpdateIdentity>();
+        var warnings = new List<WindowsUpdateServiceWarning>();
+        await WindowsUpdateServiceSearch.RunAsync(
+            ResolveSearchTargets(),
+            (target, token) => SearchServiceAsync(target.ServiceId, options, token),
+            (_, found) =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    foreach (var item in await SearchServiceAsync(session, serviceId, options, cancellationToken).ConfigureAwait(false))
-                    {
-                        if (seen.Add(item.Identity)) items.Add(item);
-                    }
-                }
-                catch (Exception ex) when (serviceId is not null && ex is not (OperationCanceledException or OutOfMemoryException))
-                {
-                    // An additional service must not hide what the primary search found.
-                    logger?.LogWarning(ex, "Windows Update search on service {ServiceId} failed; its updates are not listed.", serviceId);
-                }
-            }
+                items.AddRange(found.Where(item => seen.Add(item.Identity)));
+                return true;
+            },
+            warnings, cancellationToken).ConfigureAwait(false);
 
-            return WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(items, "COM Native Search Completed");
-        }
-        finally
-        {
-            TryReleaseCom(sessionObj);
-        }
+        return WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(items, "COM Native Search Completed") with { Warnings = warnings };
     }
 
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     private static async Task<List<WindowsUpdateItem>> SearchServiceAsync(
-        dynamic session, string? serviceId, WindowsUpdateOptions options, CancellationToken cancellationToken)
+        string? serviceId, WindowsUpdateOptions options, CancellationToken cancellationToken)
     {
+        object? sessionObj = null;
         object? searcherObj = null;
         object? searchResultObj = null;
         object? updateCollectionObject = null;
         try
         {
+            dynamic session = CreateSession();
+            sessionObj = (object)session;
             dynamic searcher = session.CreateUpdateSearcher();
             searcherObj = (object)searcher;
             ConfigureSearcher(searcher, serviceId, options);
@@ -261,6 +247,7 @@ public sealed class ComWindowsUpdateService(
             TryReleaseCom(updateCollectionObject);
             TryReleaseCom(searchResultObj);
             TryReleaseCom(searcherObj);
+            TryReleaseCom(sessionObj);
         }
     }
 
@@ -346,57 +333,23 @@ public sealed class ComWindowsUpdateService(
     private static async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>?> InstallNativeComAsync(
         IReadOnlyList<WindowsUpdateIdentity> targetUpdates,
         WindowsUpdateOptions options,
+        List<WindowsUpdateServiceWarning> warnings,
         IProgress<OperationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var sessionType = Type.GetTypeFromProgID(ProgId);
-        if (sessionType is null) return null;
+        if (Type.GetTypeFromProgID(ProgId) is null) return null;
 
-        object? sessionObj = null;
         var groups = new List<InstallGroup>();
 
         try
         {
-            dynamic session = Activator.CreateInstance(sessionType)!;
-            sessionObj = (object)session;
-
-            var targetMap = targetUpdates.ToDictionary(u => $"{u.UpdateId}|{u.RevisionNumber}", StringComparer.OrdinalIgnoreCase);
-            var matchedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            // Each update is installed through the service that offered it, one service at a time.
-            foreach (var serviceId in ResolveSearchTargets())
+            var searchError = await FindInstallGroupsAsync(
+                ResolveSearchTargets(), targetUpdates,
+                (serviceId, targetMap, matchedKeys, token) => FindInstallGroupAsync(serviceId, options, targetMap, matchedKeys, token),
+                groups, warnings, cancellationToken).ConfigureAwait(false);
+            if (searchError is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                InstallGroup? group;
-                try
-                {
-                    group = await FindInstallGroupAsync(session, serviceId, options, targetMap, matchedKeys, cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (serviceId is not null && ex is not (OperationCanceledException or OutOfMemoryException))
-                {
-                    continue;
-                }
-
-                if (group is null)
-                {
-                    return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(
-                        new WindowsUpdateError("Windows Update search did not complete successfully. Installation was not started."), string.Empty);
-                }
-
-                if (group.Items.Count > 0)
-                {
-                    groups.Add(group);
-                }
-                else
-                {
-                    TryReleaseCom(group.Collection);
-                }
-            }
-
-            if (matchedKeys.Count != targetMap.Count)
-            {
-                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(
-                    new WindowsUpdateError("Some selected Windows updates or revisions were not found. Scan again before installing."), string.Empty);
+                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(searchError, string.Empty);
             }
 
             foreach (var group in groups)
@@ -416,7 +369,7 @@ public sealed class ComWindowsUpdateService(
             foreach (var group in groups)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var groupOutcome = await DownloadAndInstallAsync(session, group, options, targetUpdates.Count, progress, cancellationToken).ConfigureAwait(false);
+                var groupOutcome = await DownloadAndInstallAsync(group, options, targetUpdates.Count, progress, cancellationToken).ConfigureAwait(false);
                 if (groupOutcome.Error is not null)
                 {
                     // Earlier groups may already be installed: report them together with the failure.
@@ -437,33 +390,87 @@ public sealed class ComWindowsUpdateService(
         {
             foreach (var group in groups)
             {
-                TryReleaseCom(group.Collection);
+                ReleaseGroup(group);
             }
-
-            TryReleaseCom(sessionObj);
         }
     }
 
-    private sealed record InstallGroup(object Collection, List<(string Title, WindowsUpdateIdentity Identity)> Items);
+    internal sealed record InstallGroup(object Session, object Collection, List<(string Title, WindowsUpdateIdentity Identity)> Items);
 
-    /// <summary>Searches one service and collects the selected updates it offers. Returns null when the search fails.</summary>
+    private static void ReleaseGroup(InstallGroup group)
+    {
+        TryReleaseCom(group.Collection);
+        TryReleaseCom(group.Session);
+    }
+
+    private static string UpdateKey(WindowsUpdateIdentity update) => $"{update.UpdateId}|{update.RevisionNumber}";
+
+    /// <summary>
+    /// Fills <paramref name="groups"/> with the selected updates, one group per service that offers them, and stops
+    /// searching when all are found. Returns the reason when the installation must not start.
+    /// </summary>
+    internal static async Task<WindowsUpdateError?> FindInstallGroupsAsync(
+        IReadOnlyList<WindowsUpdateSearchTarget> searchTargets,
+        IReadOnlyList<WindowsUpdateIdentity> targetUpdates,
+        Func<string?, IReadOnlyDictionary<string, WindowsUpdateIdentity>, HashSet<string>, CancellationToken, Task<InstallGroup>> find,
+        List<InstallGroup> groups,
+        List<WindowsUpdateServiceWarning> warnings,
+        CancellationToken cancellationToken,
+        TimeProvider? timeProvider = null)
+    {
+        var targetMap = targetUpdates.ToDictionary(UpdateKey, StringComparer.OrdinalIgnoreCase);
+        var matchedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Each update is installed through the service that offered it, one service at a time. A search gets its own
+        // copy of the matched keys, so one that fails or is left behind cannot mark an update as found.
+        var searchesEnded = await WindowsUpdateServiceSearch.RunAsync(
+            searchTargets,
+            (target, token) => find(target.ServiceId, targetMap, new HashSet<string>(matchedKeys, StringComparer.OrdinalIgnoreCase), token),
+            (_, group) =>
+            {
+                if (group.Items.Count == 0)
+                {
+                    ReleaseGroup(group);
+                    return true;
+                }
+
+                groups.Add(group);
+                matchedKeys.UnionWith(group.Items.Select(item => UpdateKey(item.Identity)));
+                return matchedKeys.Count < targetMap.Count;
+            },
+            warnings, cancellationToken, timeProvider).ConfigureAwait(false);
+
+        if (matchedKeys.Count != targetMap.Count)
+        {
+            return new WindowsUpdateError("Some selected Windows updates or revisions were not found. Scan again before installing.");
+        }
+
+        // Do not change the system while Windows Update may still be working on a search it did not abort.
+        return searchesEnded
+            ? null
+            : new WindowsUpdateError("Windows Update did not confirm that the search on an additional service has stopped. Installation was not started. Restart Windows or try again later.");
+    }
+
+    /// <summary>Searches one service and collects the selected updates it offers. The group keeps its own session.</summary>
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Windows Update ProgID type instantiation.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
-    private static async Task<InstallGroup?> FindInstallGroupAsync(
-        dynamic session,
+    private static async Task<InstallGroup> FindInstallGroupAsync(
         string? serviceId,
         WindowsUpdateOptions options,
         IReadOnlyDictionary<string, WindowsUpdateIdentity> targetMap,
         HashSet<string> matchedKeys,
         CancellationToken cancellationToken)
     {
+        object? sessionObj = null;
         object? searcherObj = null;
         object? searchResultObj = null;
         object? collectionObj = null;
         var keep = false;
         try
         {
+            dynamic session = CreateSession();
+            sessionObj = (object)session;
             dynamic searcher = session.CreateUpdateSearcher();
             searcherObj = (object)searcher;
             ConfigureSearcher(searcher, serviceId, options);
@@ -474,12 +481,9 @@ public sealed class ComWindowsUpdateService(
             searchResultObj = (object)searchResult;
             if (Convert.ToInt32(searchResult.ResultCode) != 2)
             {
-                if (serviceId is not null)
-                {
-                    throw new InvalidOperationException("Windows Update search did not complete successfully.");
-                }
-
-                return null;
+                throw new InvalidOperationException(serviceId is null
+                    ? "Windows Update search did not complete successfully. Installation was not started."
+                    : "Windows Update search did not complete successfully.");
             }
 
             var updateCollectionType = Type.GetTypeFromProgID("Microsoft.Update.UpdateColl");
@@ -506,26 +510,27 @@ public sealed class ComWindowsUpdateService(
             }
 
             keep = true;
-            return new InstallGroup(collectionObj, items);
+            return new InstallGroup(sessionObj, collectionObj, items);
         }
         finally
         {
             if (!keep) TryReleaseCom(collectionObj);
             TryReleaseCom(searchResultObj);
             TryReleaseCom(searcherObj);
+            if (!keep) TryReleaseCom(sessionObj);
         }
     }
 
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     private static async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> DownloadAndInstallAsync(
-        dynamic session,
         InstallGroup group,
         WindowsUpdateOptions options,
         int totalCount,
         IProgress<OperationProgress>? progress,
         CancellationToken cancellationToken)
     {
+        dynamic session = group.Session;
         dynamic installCollection = group.Collection;
         var matchedItems = group.Items;
 
@@ -622,6 +627,15 @@ public sealed class ComWindowsUpdateService(
         return detail is null ? state + "." : $"{state}: {detail}";
     }
 
+    /// <summary>Every search creates its own session, so one that is left behind shares nothing with later work.</summary>
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Windows Update ProgID type instantiation.")]
+    internal static object CreateSession()
+    {
+        var sessionType = Type.GetTypeFromProgID(ProgId)
+            ?? throw new InvalidOperationException("Windows Update Agent is not available.");
+        return Activator.CreateInstance(sessionType)!;
+    }
+
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WUA automation job methods are provided by the operating system.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "WUA automation job methods are provided by the operating system.")]
     internal static Task<object> RunComJobAsync(Func<object, object> begin, Func<dynamic, object> end, CancellationToken cancellationToken) =>
@@ -656,7 +670,7 @@ public sealed class ComWindowsUpdateService(
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Windows Update ProgID type instantiation.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
-    internal static IReadOnlyList<string?> ResolveSearchTargets()
+    internal static IReadOnlyList<WindowsUpdateSearchTarget> ResolveSearchTargets()
     {
         object? serviceManagerObj = null;
         try
@@ -664,27 +678,36 @@ public sealed class ComWindowsUpdateService(
             var serviceManagerType = Type.GetTypeFromProgID("Microsoft.Update.ServiceManager");
             if (serviceManagerType is null)
             {
-                return [null];
+                return [new(null)];
             }
 
             dynamic serviceManager = Activator.CreateInstance(serviceManagerType)!;
             serviceManagerObj = (object)serviceManager;
             dynamic services = serviceManager.Services;
             var registered = new List<string?>();
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             int count = services.Count;
             for (int i = 0; i < count; i++)
             {
                 dynamic service = services.Item(i);
-                try { registered.Add(service.ServiceID?.ToString()); }
+                try
+                {
+                    string? id = service.ServiceID?.ToString();
+                    registered.Add(id);
+                    string? name = ReadServiceName((object)service);
+                    if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name)) names[id.Trim()] = name.Trim();
+                }
                 finally { TryReleaseCom((object)service); }
             }
 
-            return WindowsUpdateServiceTargets.All(registered);
+            return WindowsUpdateServiceTargets.All(registered)
+                .Select(id => new WindowsUpdateSearchTarget(id, id is null ? null : names.GetValueOrDefault(id)))
+                .ToArray();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Service discovery is optional: search the primary service only.
-            return [null];
+            return [new(null)];
         }
         finally
         {
@@ -735,6 +758,21 @@ public sealed class ComWindowsUpdateService(
         finally
         {
             TryReleaseCom(serviceManagerObj);
+        }
+    }
+
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WUA automation metadata is supplied by the operating system.")]
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "WUA automation requires the runtime binder.")]
+    private static string? ReadServiceName(object service)
+    {
+        try
+        {
+            return ((dynamic)service).Name?.ToString();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The name is only used in warnings.
+            return null;
         }
     }
 

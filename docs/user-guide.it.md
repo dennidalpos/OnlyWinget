@@ -91,7 +91,7 @@ flowchart TD
 
 ## 4. Usare Windows Update
 
-Apri **Aggiornamenti → Windows Update**. Le opzioni software, driver, Microsoft Update e aggiornamenti facoltativi sono separate. Per impostazione iniziale è selezionato il software; driver e facoltativi non sono inclusi. Seleziona almeno software o driver, poi avvia la scansione. Come Impostazioni di Windows, la scansione interroga anche gli altri servizi di aggiornamento registrati sul PC, per esempio il servizio Windows Insider che distribuisce i cumulativi sulle build Insider; vedi [servizi di aggiornamento](operations.md#update-services). Nella versione 1.0.6 l'app non segnala se uno di questi servizi aggiuntivi fallisce, quindi l'elenco può essere incompleto.
+Apri **Aggiornamenti → Windows Update**. Le opzioni software, driver, Microsoft Update e aggiornamenti facoltativi sono separate. Per impostazione iniziale è selezionato il software; driver e facoltativi non sono inclusi. Seleziona almeno software o driver, poi avvia la scansione. Come Impostazioni di Windows, la scansione interroga anche gli altri servizi di aggiornamento registrati sul PC, per esempio il servizio Windows Insider che distribuisce i cumulativi sulle build Insider; vedi [servizi di aggiornamento](operations.md#update-services). Se uno di questi servizi aggiuntivi fallisce o non risponde entro 2 minuti, l'app conserva gli altri risultati e mostra in **Attività** un avviso con il nome del servizio; in questo caso l'elenco può essere incompleto.
 
 ```mermaid
 flowchart TD

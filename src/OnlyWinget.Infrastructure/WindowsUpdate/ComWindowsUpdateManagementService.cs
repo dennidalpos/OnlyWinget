@@ -25,10 +25,15 @@ public sealed partial class ComWindowsUpdateManagementService(
         IReadOnlyList<WindowsUpdateIdentity> updates,
         bool hidden,
         WindowsUpdateOptions options,
-        CancellationToken cancellationToken) =>
-        RunAsync(() => ChangeHidden(updates, hidden, options, cancellationToken),
+        CancellationToken cancellationToken)
+    {
+        // Hiding applies to what the user currently sees (not hidden); unhiding to the hidden list.
+        var searchOptions = options with { ShowHidden = !hidden, IncludeOptionalUpdates = true, IncludeSoftware = true, IncludeDrivers = true };
+        return RunAsync(() => ChangeHidden(updates, hidden, ComWindowsUpdateService.ResolveSearchTargets(),
+                (serviceId, wanted, token) => FindVisibilityTargetsAsync(serviceId, searchOptions, wanted, token), cancellationToken).GetAwaiter().GetResult(),
             ex => WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(ToError(ex), string.Empty),
             cancellationToken);
+    }
 
     public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> UninstallAsync(
         IReadOnlyList<WindowsUpdateIdentity> updates,
@@ -181,106 +186,127 @@ public sealed partial class ComWindowsUpdateManagementService(
     [GeneratedRegex(@"\bKB\s?(\d{6,8})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KnowledgeBasePattern();
 
-    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WUA automation metadata is supplied by the operating system.")]
-    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "WUA automation requires the runtime binder.")]
-    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Windows Update ProgID type instantiation.")]
-    private WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> ChangeHidden(
+    internal static async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> ChangeHidden(
         IReadOnlyList<WindowsUpdateIdentity> targets,
         bool hidden,
-        WindowsUpdateOptions options,
+        IReadOnlyList<WindowsUpdateSearchTarget> searchTargets,
+        Func<string?, IReadOnlyDictionary<string, WindowsUpdateIdentity>, CancellationToken, Task<VisibilityTargets>> find,
         CancellationToken cancellationToken)
     {
-        var sessionType = Type.GetTypeFromProgID(ProgId)
-            ?? throw new InvalidOperationException("Windows Update Agent is not available.");
-        object? sessionObj = null;
-        try
-        {
-            dynamic session = Activator.CreateInstance(sessionType)!;
-            sessionObj = (object)session;
+        var wanted = targets.ToDictionary(t => $"{t.UpdateId}|{t.RevisionNumber}", StringComparer.OrdinalIgnoreCase);
+        var results = new List<WindowsUpdateInstallResult>();
+        var warnings = new List<WindowsUpdateServiceWarning>();
 
-            // Hiding applies to what the user currently sees (not hidden); unhiding to the hidden list.
-            var criteria = WindowsUpdateSearchCriteria.Build(options with { ShowHidden = !hidden, IncludeOptionalUpdates = true, IncludeSoftware = true, IncludeDrivers = true });
-            var wanted = targets.ToDictionary(t => $"{t.UpdateId}|{t.RevisionNumber}", StringComparer.OrdinalIgnoreCase);
-            var results = new List<WindowsUpdateInstallResult>();
-
-            // An update can come from any registered service, as in the scan.
-            foreach (var serviceId in ComWindowsUpdateService.ResolveSearchTargets())
+        // An update can come from any registered service, as in the scan. The search only reads; the changes are made
+        // here, so a search that is left behind cannot change visibility later.
+        await WindowsUpdateServiceSearch.RunAsync(
+            searchTargets,
+            (target, token) => find(target.ServiceId, wanted, token),
+            (target, found) =>
             {
-                if (results.Count == wanted.Count) break;
                 try
                 {
-                    ChangeHiddenOnService(session, serviceId, options, criteria, wanted, hidden, results, cancellationToken);
+                    SetHiddenOnFound(found, target.ServiceId is not null, hidden, results, cancellationToken);
                 }
-                catch (Exception ex) when (serviceId is not null && ex is not (OperationCanceledException or OutOfMemoryException))
+                finally
                 {
-                    logger?.LogWarning(ex, "Windows Update search on service {ServiceId} failed while changing visibility.", serviceId);
+                    ComWindowsUpdateService.TryReleaseCom(found.Session);
                 }
-            }
 
-            foreach (var missing in wanted.Values.Where(w => results.All(r => r.Identity != w)))
-            {
-                results.Add(new WindowsUpdateInstallResult(missing, missing.UpdateId, false, false, "4", "The update was not found. Scan again."));
-            }
+                return results.Count < wanted.Count;
+            },
+            warnings, cancellationToken).ConfigureAwait(false);
 
-            return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, hidden ? "Hide completed" : "Unhide completed");
-        }
-        finally
+        foreach (var missing in wanted.Values.Where(w => results.All(r => r.Identity != w)))
         {
-            ComWindowsUpdateService.TryReleaseCom(sessionObj);
+            results.Add(new WindowsUpdateInstallResult(missing, missing.UpdateId, false, false, "4", "The update was not found. Scan again."));
         }
+
+        return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, hidden ? "Hide completed" : "Unhide completed") with { Warnings = warnings };
     }
+
+    internal sealed record VisibilityTargets(object Session, List<(object Update, string Title, WindowsUpdateIdentity Identity)> Items);
 
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WUA automation metadata is supplied by the operating system.")]
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "WUA automation requires the runtime binder.")]
-    private static void ChangeHiddenOnService(
-        dynamic session,
+    private static async Task<VisibilityTargets> FindVisibilityTargetsAsync(
         string? serviceId,
         WindowsUpdateOptions options,
-        string criteria,
         IReadOnlyDictionary<string, WindowsUpdateIdentity> wanted,
-        bool hidden,
-        List<WindowsUpdateInstallResult> results,
         CancellationToken cancellationToken)
     {
+        object? sessionObj = null;
         object? searcherObj = null;
         object? resultObj = null;
+        var keep = false;
         try
         {
+            dynamic session = ComWindowsUpdateService.CreateSession();
+            sessionObj = (object)session;
             dynamic searcher = session.CreateUpdateSearcher();
             searcherObj = (object)searcher;
             ComWindowsUpdateService.ConfigureSearcher(searcher, serviceId, options);
-            dynamic searchResult = searcher.Search(criteria);
+            dynamic searchResult = await ComWindowsUpdateService.RunComJobAsync(
+                callback => searcher.BeginSearch(WindowsUpdateSearchCriteria.Build(options), callback, null),
+                job => searcher.EndSearch(job), cancellationToken).ConfigureAwait(false);
             resultObj = (object)searchResult;
-            dynamic found = searchResult.Updates;
+            int resultCode = Convert.ToInt32(searchResult.ResultCode);
+            // The primary search may succeed with errors (3): what it found can still be changed.
+            if (resultCode != 2 && (serviceId is not null || resultCode != 3))
+            {
+                throw new InvalidOperationException("Windows Update search did not complete successfully.");
+            }
 
+            dynamic found = searchResult.Updates;
+            var items = new List<(object Update, string Title, WindowsUpdateIdentity Identity)>();
             int count = found.Count;
             for (var index = 0; index < count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 dynamic update = found.Item(index);
                 dynamic identity = update.Identity;
-                var key = $"{identity.UpdateID}|{Convert.ToInt32(identity.RevisionNumber)}";
-                if (!wanted.TryGetValue(key, out var target) || results.Any(r => r.Identity == target))
+                string key = $"{identity.UpdateID}|{Convert.ToInt32(identity.RevisionNumber)}";
+                if (wanted.TryGetValue(key, out var target))
                 {
-                    continue;
-                }
-
-                string title = update.Title ?? target.UpdateId;
-                try
-                {
-                    update.IsHidden = hidden;
-                    results.Add(new WindowsUpdateInstallResult(target, title, true, false, "2", hidden ? "Hidden." : "Shown again."));
-                }
-                catch (COMException ex)
-                {
-                    results.Add(new WindowsUpdateInstallResult(target, title, false, false, "4", WindowsUpdateErrorCodes.Describe(ex.HResult) ?? ex.Message));
+                    string title = update.Title ?? target.UpdateId;
+                    items.Add(((object)update, title, target));
                 }
             }
+
+            keep = true;
+            return new VisibilityTargets(sessionObj, items);
         }
         finally
         {
             ComWindowsUpdateService.TryReleaseCom(resultObj);
             ComWindowsUpdateService.TryReleaseCom(searcherObj);
+            if (!keep) ComWindowsUpdateService.TryReleaseCom(sessionObj);
+        }
+    }
+
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WUA automation metadata is supplied by the operating system.")]
+    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "WUA automation requires the runtime binder.")]
+    private static void SetHiddenOnFound(
+        VisibilityTargets found,
+        bool additionalService,
+        bool hidden,
+        List<WindowsUpdateInstallResult> results,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (update, title, target) in found.Items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (results.Any(r => r.Identity == target)) continue;
+            try
+            {
+                ((dynamic)update).IsHidden = hidden;
+                results.Add(new WindowsUpdateInstallResult(target, title, true, false, "2", hidden ? "Hidden." : "Shown again."));
+            }
+            catch (Exception ex) when (ex is COMException || (additionalService && ex is not OutOfMemoryException))
+            {
+                // Only the primary service can fail the whole operation.
+                results.Add(new WindowsUpdateInstallResult(target, title, false, false, "4", ToError(ex).Message));
+            }
         }
     }
 

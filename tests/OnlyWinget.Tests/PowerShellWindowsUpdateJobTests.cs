@@ -117,6 +117,64 @@ function New-Object {
         Assert.Contains(searchResult == 2 ? "not found" : "search did not complete", result.Error?.Message ?? string.Empty, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task FailedAdditionalServicesAreReportedAsWarningsByScanAndInstall()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+        const string fixture = """
+$fixtureUpdate = [pscustomobject]@{ Identity = [pscustomobject]@{ UpdateID = 'available'; RevisionNumber = 1 }; Title = 'fixture'; EulaAccepted = $true; Categories = @(); KBArticleIDs = @(); MaxDownloadSize = 0; IsDownloaded = $false; RebootRequired = $false }
+$unnamedService = [pscustomobject]@{ ServiceID = 'unnamed-id' }
+$unnamedService | Add-Member ScriptProperty Name { throw 'fixture name failure' }
+$fixtureSession = [pscustomobject]@{}
+$fixtureSession | Add-Member ScriptMethod CreateUpdateDownloader { throw 'FORBIDDEN DOWNLOAD' }
+$fixtureSession | Add-Member ScriptMethod CreateUpdateSearcher {
+    $searcher = [pscustomobject]@{ ServerSelection = 0; ServiceID = ''; Result = [pscustomobject]@{ ResultCode = 2; Updates = @($fixtureUpdate) } }
+    $searcher | Add-Member ScriptMethod BeginSearch {
+        param($criteria, $callback, $state)
+        if ($this.ServiceID) { throw 'fixture service failure' }
+        $fakeJob = [pscustomobject]@{}
+        $fakeJob | Add-Member ScriptMethod CleanUp { }
+        $callback.Invoke($fakeJob, $null)
+        return $fakeJob
+    }
+    $searcher | Add-Member ScriptMethod EndSearch { param($job) return $this.Result }
+    return $searcher
+}
+function New-Object {
+    param([Parameter(Position=0)][string]$TypeName, [string]$ComObject)
+    switch ($ComObject) {
+        'Microsoft.Update.Session' { return $fixtureSession }
+        'Microsoft.Update.ServiceManager' { return [pscustomobject]@{ Services = @($unnamedService, [pscustomobject]@{ ServiceID = 'extra-id'; Name = 'Extra service' }) } }
+        'Microsoft.Update.UpdateColl' { return ,([Collections.ArrayList]::new()) }
+        default { return Microsoft.PowerShell.Utility\New-Object -TypeName $TypeName }
+    }
+}
+""";
+        var service = new PowerShellWindowsUpdateService(new FixtureRunner(fixture), new AvailableCapabilities());
+
+        var scan = await service.ScanAsync(new(), CancellationToken.None);
+        var install = await service.InstallAsync(
+            [new WindowsUpdateIdentity("available", 1), new WindowsUpdateIdentity("missing", 1)], new(), CancellationToken.None);
+        var failedInstall = await service.InstallAsync([new WindowsUpdateIdentity("available", 1)], new(), CancellationToken.None);
+
+        Assert.True(scan.Succeeded, scan.Error?.Message);
+        Assert.Single(scan.Rows);
+        Assert.False(install.Succeeded);
+        Assert.Contains("not found", install.Error?.Message);
+        Assert.False(failedInstall.Succeeded);
+        Assert.Contains("FORBIDDEN DOWNLOAD", failedInstall.Error?.Message);
+        foreach (var warnings in new[] { scan.Warnings, install.Warnings, failedInstall.Warnings })
+        {
+            Assert.Equal(["unnamed-id", "extra-id"], warnings.Select(warning => warning.ServiceId));
+            Assert.Equal("Extra service", warnings[1].ServiceName);
+            Assert.All(warnings, warning =>
+            {
+                Assert.Equal(WindowsUpdateServiceWarningReason.Failed, warning.Reason);
+                Assert.Contains("fixture service failure", warning.Detail);
+            });
+        }
+    }
+
     private sealed class AvailableCapabilities : ISystemCapabilityService
     {
         public Task<SystemCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken) =>

@@ -78,6 +78,7 @@ public sealed partial class OnlyWingetApplication
                     }
 
                     var outcome = await management.SetHiddenAsync(selected, hidden, options, cancellationToken).ConfigureAwait(false);
+                    RecordWindowsServiceWarnings(outcome.Warnings);
                     if (!outcome.Succeeded)
                     {
                         throw new InvalidOperationException(outcome.Error?.Message ?? UserText("Error_WindowsHiddenChangeFailed", "Windows Update could not change the hidden state."));

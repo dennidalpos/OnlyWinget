@@ -285,6 +285,7 @@ public sealed partial class OnlyWingetApplication
                 {
                     RequireWindowsUpdate();
                     var outcome = await windowsUpdateService.ScanAsync(options, cancellationToken).ConfigureAwait(false);
+                    RecordWindowsServiceWarnings(outcome.Warnings);
                     if (!outcome.Succeeded)
                     {
                         throw new InvalidOperationException(outcome.Error?.Message ?? UserText("Error_WindowsScanFailed", "Windows Update scan failed."));
@@ -357,6 +358,7 @@ public sealed partial class OnlyWingetApplication
                         NotifyStateChanged();
                     });
                     var outcome = await windowsUpdateService.InstallAsync(selected, options, cancellationToken, forwardingProgress).ConfigureAwait(false);
+                    RecordWindowsServiceWarnings(outcome.Warnings);
                     // A failed outcome can still carry rows for updates already processed: record them before reporting the error.
                     var selectedKeys = selected.Select(WindowsUpdateFingerprint).ToHashSet(StringComparer.Ordinal);
                     var rows = outcome.Rows.Where(result => selectedKeys.Contains(WindowsUpdateFingerprint(result.Identity))).ToArray();
@@ -389,6 +391,19 @@ public sealed partial class OnlyWingetApplication
                 },
                 "Unable to install Windows updates.")
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Shows and logs the additional services that were not searched, also when the operation failed.</summary>
+    private void RecordWindowsServiceWarnings(IReadOnlyList<WindowsUpdateServiceWarning> warnings)
+    {
+        foreach (var warning in warnings)
+        {
+            var service = string.IsNullOrWhiteSpace(warning.ServiceName) ? warning.ServiceId : $"{warning.ServiceName} ({warning.ServiceId})";
+            var message = warning.Reason == WindowsUpdateServiceWarningReason.TimedOut
+                ? FormatUserText("Activity_WindowsServiceTimedOut", "{0} did not respond within 2 minutes. Its updates may be missing.", service)
+                : FormatUserText("Activity_WindowsServiceFailed", "The search on {0} failed. Its updates may be missing. Details: {1}", service, warning.Detail ?? string.Empty);
+            AddActivity(ActivityCategory.WindowsUpdate, ActivitySeverity.Warning, UserText("Activity_WindowsServiceSkipped", "Update service not searched"), message);
+        }
     }
 
     private void RecordWindowsInstallResults(IReadOnlyList<WindowsUpdateInstallResult> rows)

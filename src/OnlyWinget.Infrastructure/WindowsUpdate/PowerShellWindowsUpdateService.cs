@@ -31,13 +31,14 @@ public sealed class PowerShellWindowsUpdateService(
         var script = ApplyOptions(ScanScript, options);
         var result = await RunPowerShellAsync(script, cancellationToken, global::System.TimeSpan.FromMinutes(10)).ConfigureAwait(false);
         var envelope = ReadEnvelope<WindowsUpdateItemDto>(result);
-        return envelope.Succeeded
+        var outcome = envelope.Succeeded
             ? WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(
                 envelope.Rows.Select(row => row.ToModel()).ToArray(),
                 result.StandardOutput)
             : WindowsUpdateOperationOutcome<WindowsUpdateItem>.Failure(
                 new WindowsUpdateError(envelope.Error ?? "Windows Update scan failed.", result.StandardError),
                 result.StandardOutput);
+        return outcome with { Warnings = envelope.ToWarnings() };
     }
 
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "WindowsUpdate DTO types are known statically.")]
@@ -95,13 +96,14 @@ public sealed class PowerShellWindowsUpdateService(
                 updates.Count));
         }
 
-        return envelope.Succeeded
+        var outcome = envelope.Succeeded
             ? WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(
                 envelope.Rows.Select(row => row.ToModel()).ToArray(),
                 result.StandardOutput)
             : WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(
                 new WindowsUpdateError(envelope.Error ?? "Windows Update install failed.", WindowsUpdateProgressParser.StripMarkerLines(result.StandardError)),
                 result.StandardOutput);
+        return outcome with { Warnings = envelope.ToWarnings() };
     }
 
     internal async Task<ExternalProcessResult> RunPowerShellAsync(
@@ -210,6 +212,8 @@ public sealed class PowerShellWindowsUpdateService(
     // mirroring WindowsUpdateServiceTargets in the COM path.
     private const string ScanScript = """
 $ErrorActionPreference = 'Stop'
+$warnings = @()
+$serviceNames = @{}
 try {
     $options = @'
 __OPTIONS_JSON__
@@ -222,6 +226,8 @@ __OPTIONS_JSON__
             $id = [string]$service.ServiceID
             if ($id -and -not (@($options.excludedServiceIds) -contains $id.ToLowerInvariant()) -and -not ($serviceIds -contains $id)) {
                 $serviceIds += $id
+                try { $serviceNames[$id] = [string]$service.Name }
+                catch { } # The name is only used in warnings.
             }
         }
     }
@@ -257,6 +263,11 @@ __OPTIONS_JSON__
         }
         catch {
             if ($null -eq $serviceId) { throw }
+            $warnings += [pscustomobject]@{
+                serviceId = [string]$serviceId
+                serviceName = [string]$serviceNames[$serviceId]
+                detail = [string]$_.Exception.Message
+            }
             continue
         }
 
@@ -290,6 +301,7 @@ __OPTIONS_JSON__
         succeeded = $true
         rows = $rows
         error = $null
+        warnings = $warnings
     } | ConvertTo-Json -Depth 8 -Compress
 }
 catch {
@@ -297,12 +309,15 @@ catch {
         succeeded = $false
         rows = @()
         error = $_.Exception.Message
+        warnings = $warnings
     } | ConvertTo-Json -Depth 8 -Compress
 }
 """;
 
     private const string InstallScript = """
 $ErrorActionPreference = 'Stop'
+$warnings = @()
+$serviceNames = @{}
 try {
     $options = @'
 __OPTIONS_JSON__
@@ -325,6 +340,8 @@ __SELECTED_JSON__
             $id = [string]$service.ServiceID
             if ($id -and -not (@($options.excludedServiceIds) -contains $id.ToLowerInvariant()) -and -not ($serviceIds -contains $id)) {
                 $serviceIds += $id
+                try { $serviceNames[$id] = [string]$service.Name }
+                catch { } # The name is only used in warnings.
             }
         }
     }
@@ -361,6 +378,11 @@ __SELECTED_JSON__
         }
         catch {
             if ($null -eq $serviceId) { throw }
+            $warnings += [pscustomobject]@{
+                serviceId = [string]$serviceId
+                serviceName = [string]$serviceNames[$serviceId]
+                detail = [string]$_.Exception.Message
+            }
             continue
         }
 
@@ -393,6 +415,7 @@ __SELECTED_JSON__
             succeeded = $false
             rows = @()
             error = 'Selected Windows updates were not found. Run scan again.'
+            warnings = $warnings
         } | ConvertTo-Json -Depth 8 -Compress
         exit 0
     }
@@ -440,6 +463,7 @@ __SELECTED_JSON__
         succeeded = $true
         rows = $rows
         error = $null
+        warnings = $warnings
     } | ConvertTo-Json -Depth 8 -Compress
 }
 catch {
@@ -447,6 +471,7 @@ catch {
         succeeded = $false
         rows = @()
         error = $_.Exception.Message
+        warnings = $warnings
     } | ConvertTo-Json -Depth 8 -Compress
 }
 """;
@@ -454,7 +479,21 @@ catch {
     private sealed record WindowsUpdateEnvelope<T>(
         [property: JsonPropertyName("succeeded")] bool Succeeded,
         [property: JsonPropertyName("rows")] IReadOnlyList<T> Rows,
-        [property: JsonPropertyName("error")] string? Error);
+        [property: JsonPropertyName("error")] string? Error,
+        [property: JsonPropertyName("warnings")] IReadOnlyList<WindowsUpdateWarningDto>? Warnings = null)
+    {
+        public IReadOnlyList<WindowsUpdateServiceWarning> ToWarnings() =>
+            Warnings?.Select(warning => warning.ToModel()).ToArray() ?? [];
+    }
+
+    private sealed record WindowsUpdateWarningDto(
+        [property: JsonPropertyName("serviceId")] string ServiceId,
+        [property: JsonPropertyName("serviceName")] string? ServiceName,
+        [property: JsonPropertyName("detail")] string? Detail)
+    {
+        public WindowsUpdateServiceWarning ToModel() =>
+            new(ServiceId, ServiceName, WindowsUpdateServiceWarningReason.Failed, Detail);
+    }
 
     private sealed record WindowsUpdateIdentityDto(
         [property: JsonPropertyName("updateId")] string UpdateId,

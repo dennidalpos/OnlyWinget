@@ -238,6 +238,50 @@ public sealed class OnlyWingetApplicationTests
     }
 
     [Fact]
+    public async Task WindowsUpdateServiceWarningsAreShownAndLoggedForScanHideAndFailedInstall()
+    {
+        var identity = new WindowsUpdateIdentity("update-1", 1);
+        WindowsUpdateServiceWarning[] warnings =
+        [
+            new("id-1", "Named service", WindowsUpdateServiceWarningReason.Failed, "Service {failure}."),
+            new("id-2", null, WindowsUpdateServiceWarningReason.TimedOut)
+        ];
+        var service = new StubWindowsUpdateService(
+            [new WindowsUpdateItem(identity, "Update", null, null, [], [], 0, false, false)], [])
+        { InstallError = new WindowsUpdateError("Updates were not found."), ServiceWarnings = warnings };
+        var hideFailure = WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new("Hide failed."), string.Empty);
+        var app = CreateApplication(windowsUpdates: service,
+            updateManagement: new StubWindowsUpdateManagementService(hideFailure with { Warnings = warnings }));
+        var logged = new List<string>();
+        app.Logger = (level, message, _) => { if (level == AppLogLevel.Warning && message.Contains("id-", StringComparison.Ordinal)) logged.Add(message); };
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+
+        Assert.True((await app.ScanWindowsUpdatesAsync(new(), CancellationToken.None)).Succeeded);
+        AssertWarnings(1);
+
+        app.ToggleAllWindowsUpdates();
+        Assert.False((await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None)).Succeeded);
+        Assert.Equal("Updates were not found.", app.State.UserVisibleError);
+        AssertWarnings(2);
+
+        Assert.False((await app.HideSelectedWindowsUpdatesAsync(true, new(), CancellationToken.None)).Succeeded);
+        Assert.Equal("Hide failed.", app.State.UserVisibleError);
+        AssertWarnings(3);
+
+        void AssertWarnings(int operations)
+        {
+            var shown = app.State.Activity.Where(entry => entry.Severity == ActivitySeverity.Warning).ToArray();
+            Assert.Equal(operations * 2, shown.Length);
+            Assert.All(shown, entry => Assert.Equal(ActivityCategory.WindowsUpdate, entry.Category));
+            Assert.Contains("Named service (id-1) failed", shown[^2].Message);
+            Assert.Contains("Service {failure}.", shown[^2].Message);
+            Assert.StartsWith("id-2 did not respond within 2 minutes", shown[^1].Message);
+            Assert.Equal(operations * 2, logged.Count);
+            Assert.Contains("Named service (id-1)", logged[^2]);
+        }
+    }
+
+    [Fact]
     public async Task StartupStopsAfterWorkspaceLoadFailureAndKeepsTheErrorVisible()
     {
         var app = CreateApplication(workspaceStore: new FailingWorkspaceStore());
@@ -2358,7 +2402,8 @@ public sealed class OnlyWingetApplicationTests
         ISourcePreferenceStore? sourcePreferences = null,
         ISystemCapabilityService? capabilityService = null,
         IWorkspaceStore? workspaceStore = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IWindowsUpdateManagementService? updateManagement = null)
     {
         return new OnlyWingetApplication(
             workspaceStore ?? new MemoryWorkspaceStore(),
@@ -2370,7 +2415,8 @@ public sealed class OnlyWingetApplicationTests
             sources ?? new StubSourceService(new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available)),
             executor ?? new RecordingOperationExecutor(new OperationExecutionSummary([])),
             timeProvider,
-            sourcePreferenceStore: sourcePreferences);
+            sourcePreferenceStore: sourcePreferences,
+            updateManagement: updateManagement);
     }
 
     private sealed class MemoryWorkspaceStore : IWorkspaceStore
@@ -2546,11 +2592,12 @@ public sealed class OnlyWingetApplicationTests
         public IReadOnlyList<WindowsUpdateIdentity>? LastInstallSelection { get; private set; }
         public WindowsUpdateOptions? LastInstallOptions { get; private set; }
         public WindowsUpdateError? InstallError { get; init; }
+        public IReadOnlyList<WindowsUpdateServiceWarning> ServiceWarnings { get; init; } = [];
 
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateItem>> ScanAsync(
             WindowsUpdateOptions options,
             CancellationToken cancellationToken) =>
-            Task.FromResult(WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(updates, string.Empty));
+            Task.FromResult(WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(updates, string.Empty) with { Warnings = ServiceWarnings });
 
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> InstallAsync(
             IReadOnlyList<WindowsUpdateIdentity> selectedUpdates,
@@ -2560,10 +2607,25 @@ public sealed class OnlyWingetApplicationTests
         {
             LastInstallSelection = selectedUpdates.ToArray();
             LastInstallOptions = options;
-            return Task.FromResult(InstallError is null
-                ? WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, string.Empty)
-                : new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(false, results, string.Empty, InstallError));
+            return Task.FromResult(new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(
+                InstallError is null, results, string.Empty, InstallError)
+            { Warnings = ServiceWarnings });
         }
+    }
+
+    private sealed class StubWindowsUpdateManagementService(
+        WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> hiddenOutcome) : IWindowsUpdateManagementService
+    {
+        public Task<WindowsUpdateOperationOutcome<WindowsUpdateHistoryEntry>> GetHistoryAsync(int maxEntries, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> SetHiddenAsync(
+            IReadOnlyList<WindowsUpdateIdentity> updates, bool hidden, WindowsUpdateOptions options, CancellationToken cancellationToken) =>
+            Task.FromResult(hiddenOutcome);
+
+        public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> UninstallAsync(
+            IReadOnlyList<WindowsUpdateIdentity> updates, CancellationToken cancellationToken, IProgress<OperationProgress>? progress = null) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubSourceService : IWingetSourceService
