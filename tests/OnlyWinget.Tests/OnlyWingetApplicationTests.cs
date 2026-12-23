@@ -162,6 +162,82 @@ public sealed class OnlyWingetApplicationTests
     }
 
     [Fact]
+    public async Task WindowsUpdateFailedInstallStillReportsProcessedUpdates()
+    {
+        var installed = new WindowsUpdateIdentity("installed", 1);
+        var pending = new WindowsUpdateIdentity("pending", 1);
+        var service = new StubWindowsUpdateService(
+            [
+                new(installed, "Installed update", null, null, [], [], 0, false, false),
+                new(pending, "Pending update", null, null, [], [], 0, false, false)
+            ],
+            [
+                new(installed, "Installed update", true, true, "2", null),
+                new(new WindowsUpdateIdentity("other", 1), "Unselected update", true, false, "2", null)
+            ])
+        { InstallError = new WindowsUpdateError("Later service failed.") };
+        var app = CreateApplication(windowsUpdates: service);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.ScanWindowsUpdatesAsync(new(), CancellationToken.None);
+        app.ToggleAllWindowsUpdates();
+
+        var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("Later service failed.", app.State.UserVisibleError);
+        Assert.Equal(installed, Assert.Single(app.State.LastWindowsUpdateResults).Identity);
+        Assert.Contains(app.State.Activity, entry => entry.Title == "Installed update" && entry.Severity == ActivitySeverity.Success);
+        Assert.Contains(app.State.Activity, entry => entry.Title == "Restart required");
+        Assert.DoesNotContain(app.State.Activity, entry => entry.Title == "Unselected update");
+    }
+
+    [Fact]
+    public async Task WindowsUpdatePartialFailureStillReportsRequiredRestart()
+    {
+        var failed = new WindowsUpdateIdentity("failed", 1);
+        var installed = new WindowsUpdateIdentity("installed", 1);
+        var service = new StubWindowsUpdateService(
+            [
+                new(failed, "Failed update", null, null, [], [], 0, false, false),
+                new(installed, "Installed update", null, null, [], [], 0, false, false)
+            ],
+            [
+                new(failed, "Failed update", false, false, "4", "Failure"),
+                new(installed, "Installed update", true, true, "2", null)
+            ]);
+        var app = CreateApplication(windowsUpdates: service);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.ScanWindowsUpdatesAsync(new(), CancellationToken.None);
+        app.ToggleAllWindowsUpdates();
+
+        var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Failed update", app.State.UserVisibleError);
+        Assert.Contains(app.State.Activity, entry => entry.Title == "Restart required");
+    }
+
+    [Fact]
+    public async Task WindowsUpdateFailedInstallWithoutResultsReportsOnlyTheError()
+    {
+        var identity = new WindowsUpdateIdentity("update-1", 1);
+        var service = new StubWindowsUpdateService(
+            [new WindowsUpdateItem(identity, "Update", null, null, [], [], 0, false, false)], [])
+        { InstallError = new WindowsUpdateError("Search failed.") };
+        var app = CreateApplication(windowsUpdates: service);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.ScanWindowsUpdatesAsync(new(), CancellationToken.None);
+        app.ToggleAllWindowsUpdates();
+
+        var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("Search failed.", app.State.UserVisibleError);
+        Assert.Empty(app.State.LastWindowsUpdateResults);
+        Assert.DoesNotContain(app.State.Activity, entry => entry.Title == "Restart required");
+    }
+
+    [Fact]
     public async Task StartupStopsAfterWorkspaceLoadFailureAndKeepsTheErrorVisible()
     {
         var app = CreateApplication(workspaceStore: new FailingWorkspaceStore());
@@ -2469,6 +2545,7 @@ public sealed class OnlyWingetApplicationTests
     {
         public IReadOnlyList<WindowsUpdateIdentity>? LastInstallSelection { get; private set; }
         public WindowsUpdateOptions? LastInstallOptions { get; private set; }
+        public WindowsUpdateError? InstallError { get; init; }
 
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateItem>> ScanAsync(
             WindowsUpdateOptions options,
@@ -2483,7 +2560,9 @@ public sealed class OnlyWingetApplicationTests
         {
             LastInstallSelection = selectedUpdates.ToArray();
             LastInstallOptions = options;
-            return Task.FromResult(WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, string.Empty));
+            return Task.FromResult(InstallError is null
+                ? WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, string.Empty)
+                : new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(false, results, string.Empty, InstallError));
         }
     }
 

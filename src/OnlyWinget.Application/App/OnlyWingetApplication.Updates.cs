@@ -357,6 +357,10 @@ public sealed partial class OnlyWingetApplication
                         NotifyStateChanged();
                     });
                     var outcome = await windowsUpdateService.InstallAsync(selected, options, cancellationToken, forwardingProgress).ConfigureAwait(false);
+                    // A failed outcome can still carry rows for updates already processed: record them before reporting the error.
+                    var selectedKeys = selected.Select(WindowsUpdateFingerprint).ToHashSet(StringComparer.Ordinal);
+                    var rows = outcome.Rows.Where(result => selectedKeys.Contains(WindowsUpdateFingerprint(result.Identity))).ToArray();
+                    RecordWindowsInstallResults(rows);
                     if (!outcome.Succeeded)
                     {
                         var errorMsg = !string.IsNullOrWhiteSpace(outcome.Error?.Message)
@@ -365,8 +369,6 @@ public sealed partial class OnlyWingetApplication
                         throw new InvalidOperationException(errorMsg);
                     }
 
-                    UpdateState(() => lastWindowsUpdateResults.AddRange(outcome.Rows));
-                    var selectedKeys = selected.Select(WindowsUpdateFingerprint).ToHashSet(StringComparer.Ordinal);
                     var resultKeys = outcome.Rows.Select(result => WindowsUpdateFingerprint(result.Identity)).ToArray();
                     if (resultKeys.Length != selectedKeys.Count ||
                         resultKeys.Distinct(StringComparer.Ordinal).Count() != selectedKeys.Count ||
@@ -374,20 +376,8 @@ public sealed partial class OnlyWingetApplication
                     {
                         throw new InvalidOperationException(UserText("Error_WindowsIncompleteResult", "Windows Update did not return a result for every selected update and revision. Scan again before retrying."));
                     }
-                    foreach (var result in outcome.Rows)
-                    {
-                        var severity = result.Succeeded ? ActivitySeverity.Success : ActivitySeverity.Error;
-                        var logMessage = result.Succeeded
-                            ? UserText("Activity_WindowsCompleted", "Completed.")
-                            : (string.IsNullOrWhiteSpace(result.Message) ? $"Result Code: {result.ResultCode}" : $"{result.Message} (Result Code: {result.ResultCode})");
-                        AddActivity(ActivityCategory.WindowsUpdate, severity, result.Title, logMessage);
-                        Logger?.Invoke(
-                            result.Succeeded ? AppLogLevel.Verbose : AppLogLevel.Error,
-                            $"[Windows Update Result] Title: {result.Title}, Succeeded: {result.Succeeded}, ResultCode: {result.ResultCode}, Message: {result.Message}",
-                            nameof(InstallWindowsUpdatesAsync));
-                    }
 
-                    var failedUpdates = outcome.Rows.Where(result => !result.Succeeded).ToArray();
+                    var failedUpdates = rows.Where(result => !result.Succeeded).ToArray();
                     if (failedUpdates.Length > 0)
                     {
                         var failedTitles = string.Join(", ", failedUpdates.Select(f => f.Title));
@@ -396,14 +386,31 @@ public sealed partial class OnlyWingetApplication
 
                     UpdateState(() => operationProgress = operationProgress! with { Phase = WingetProgressPhase.Completed, Percentage = 100, PackagePercentage = 100, CompletedPackages = selected.Length });
                     progress?.Report(ReadState(() => operationProgress!));
-
-                    if (outcome.Rows.Any(result => result.RebootRequired))
-                    {
-                        AddActivity(ActivityCategory.WindowsUpdate, ActivitySeverity.Information, UserText("Activity_RestartRequired", "Restart required"), UserText("Activity_WindowsRestartAfterInstall", "One or more Windows updates require a restart."));
-                    }
                 },
                 "Unable to install Windows updates.")
             .ConfigureAwait(false);
+    }
+
+    private void RecordWindowsInstallResults(IReadOnlyList<WindowsUpdateInstallResult> rows)
+    {
+        UpdateState(() => lastWindowsUpdateResults.AddRange(rows));
+        foreach (var result in rows)
+        {
+            var severity = result.Succeeded ? ActivitySeverity.Success : ActivitySeverity.Error;
+            var logMessage = result.Succeeded
+                ? UserText("Activity_WindowsCompleted", "Completed.")
+                : (string.IsNullOrWhiteSpace(result.Message) ? $"Result Code: {result.ResultCode}" : $"{result.Message} (Result Code: {result.ResultCode})");
+            AddActivity(ActivityCategory.WindowsUpdate, severity, result.Title, logMessage);
+            Logger?.Invoke(
+                result.Succeeded ? AppLogLevel.Verbose : AppLogLevel.Error,
+                $"[Windows Update Result] Title: {result.Title}, Succeeded: {result.Succeeded}, ResultCode: {result.ResultCode}, Message: {result.Message}",
+                nameof(InstallWindowsUpdatesAsync));
+        }
+
+        if (rows.Any(result => result.RebootRequired))
+        {
+            AddActivity(ActivityCategory.WindowsUpdate, ActivitySeverity.Information, UserText("Activity_RestartRequired", "Restart required"), UserText("Activity_WindowsRestartAfterInstall", "One or more Windows updates require a restart."));
+        }
     }
 
     internal static string CleanVersion(string version)
