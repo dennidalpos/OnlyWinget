@@ -148,7 +148,7 @@ In **Attività** le voci sono raggruppate per giorno locale. Filtra per testo, g
 
 Apri **Impostazioni** per scegliere lingua di sistema/inglese/italiano e tema di sistema/chiaro/scuro, conferme, diagnostica e livello dei log. Le preferenze includono anche la prosecuzione dopo un errore e l'opzione di bypass della verifica hash degli installer.
 
-Le modifiche si salvano automaticamente. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. **Reimposta preferenze** richiede conferma e salva nuovamente i valori iniziali.
+Le modifiche si salvano automaticamente. Se il salvataggio o il ripristino non riesce, la pagina mostra un errore e torna alle impostazioni in uso. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. **Reimposta preferenze** richiede conferma e salva nuovamente i valori iniziali.
 
 Il bypass hash funziona solo dopo che un amministratore ha eseguito `winget settings --enable InstallerHashOverride`; fino ad allora WinGet rifiuta l'opzione e OnlyWinget prosegue con la verifica dell'hash. I pacchetti per singolo utente non si possono installare o aggiornare mentre OnlyWinget è eseguito come amministratore: avvialo normalmente.
 

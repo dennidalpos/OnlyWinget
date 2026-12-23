@@ -16,7 +16,7 @@ The 83 package/version pairs below come from the locked project graphs and the x
 
 | Package | Version | License or terms | Scope |
 | --- | --- | --- | --- |
-| [`CommunityToolkit.Mvvm`](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) | 8.4.2 | MIT | Direct app |
+| [`CommunityToolkit.Mvvm`](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) | 8.4.2 | MIT | Direct app/test |
 | [`Microsoft.CodeCoverage`](https://www.nuget.org/packages/Microsoft.CodeCoverage/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.Data.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/10.0.16) | 10.0.16 | MIT | Transitive app |
 | [`Microsoft.EntityFrameworkCore`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore/10.0.16) | 10.0.16 | MIT | Transitive app |

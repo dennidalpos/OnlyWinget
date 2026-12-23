@@ -3,8 +3,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:design="using:OnlyWinget.DesignSystem.Controls"
+    xmlns:states="using:OnlyWinget.DesignSystem.States"
     xmlns:services="using:OnlyWinget.Services">
     <design:PageScaffold x:Name="Scaffold" Title="{services:Localize Key=Settings_Title}" AreaAccentBrush="{ThemeResource AreaSettingsBrush}">
+        <design:PageScaffold.State>
+            <states:StatePresenter x:Name="PageState" />
+        </design:PageScaffold.State>
         <design:PageScaffold.Body>
             <ScrollViewer VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled">
                 <Grid>

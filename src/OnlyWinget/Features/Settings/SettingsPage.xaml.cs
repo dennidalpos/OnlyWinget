@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using OnlyWinget.Presentation;
 using System.ComponentModel;
 
 namespace OnlyWinget.Features.Settings;
@@ -21,7 +22,7 @@ public sealed partial class SettingsPage : Page
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (isInitializing)
+        if (isInitializing || ViewModel.IsReloading)
         {
             return;
         }
@@ -32,10 +33,12 @@ public sealed partial class SettingsPage : Page
             {
                 using var cancellation = new CancellationTokenSource();
                 await ViewModel.SaveAsync(cancellation.Token);
+                PageState.Present(FeatureState.Ready);
             }
             catch (Exception exception)
             {
                 AppDiagnostics.WriteException("SettingsPage.SaveAsync", exception);
+                PageState.Present(FeatureState.Error(TextResources.Get("Settings_SaveFailed"), exception.Message));
             }
         });
     }
@@ -55,10 +58,12 @@ public sealed partial class SettingsPage : Page
         {
             using var cancellation = new CancellationTokenSource();
             await ViewModel.ResetAsync(cancellation.Token);
+            PageState.Present(FeatureState.Ready);
         }
         catch (Exception exception)
         {
             AppDiagnostics.WriteException("SettingsPage.ResetAsync", exception);
+            PageState.Present(FeatureState.Error(TextResources.Get("Settings_ResetFailed"), exception.Message));
         }
         finally
         {
