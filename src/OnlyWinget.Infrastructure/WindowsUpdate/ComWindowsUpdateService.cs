@@ -74,7 +74,8 @@ public static class WindowsUpdateServiceTargets
 [SupportedOSPlatform("windows")]
 public sealed class ComWindowsUpdateService(
     PowerShellWindowsUpdateService fallbackService,
-    ILogger<ComWindowsUpdateService>? logger = null) : IWindowsUpdateService
+    ILogger<ComWindowsUpdateService>? logger = null,
+    IProgress<IReadOnlyList<WindowsUpdateInstallResult>>? processedRows = null) : IWindowsUpdateService
 {
     private const string ProgId = "Microsoft.Update.Session";
     private const int ScanAttempts = 3;
@@ -184,20 +185,32 @@ public sealed class ComWindowsUpdateService(
     {
         if (Type.GetTypeFromProgID(ProgId) is null) return null;
 
+        var warnings = new List<WindowsUpdateServiceWarning>();
+        var items = await CollectScanAsync(ResolveSearchTargets(),
+            (serviceId, token) => SearchServiceAsync(serviceId, options, token), warnings, cancellationToken).ConfigureAwait(false);
+        return WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(items, "COM Native Search Completed") with { Warnings = warnings };
+    }
+
+    /// <summary>Merges the services by update ID and revision. The first service that offers an update is remembered.</summary>
+    internal static async Task<IReadOnlyList<WindowsUpdateItem>> CollectScanAsync(
+        IReadOnlyList<WindowsUpdateSearchTarget> searchTargets,
+        Func<string?, CancellationToken, Task<List<WindowsUpdateItem>>> search,
+        List<WindowsUpdateServiceWarning> warnings,
+        CancellationToken cancellationToken)
+    {
         var items = new List<WindowsUpdateItem>();
         var seen = new HashSet<WindowsUpdateIdentity>();
-        var warnings = new List<WindowsUpdateServiceWarning>();
         await WindowsUpdateServiceSearch.RunAsync(
-            ResolveSearchTargets(),
-            (target, token) => SearchServiceAsync(target.ServiceId, options, token),
-            (_, found) =>
+            searchTargets,
+            (target, token) => search(target.ServiceId, token),
+            (target, found) =>
             {
-                items.AddRange(found.Where(item => seen.Add(item.Identity)));
+                var service = new WindowsUpdateOfferingService(target.ServiceId);
+                items.AddRange(found.Where(item => seen.Add(item.Identity)).Select(item => item with { Service = service }));
                 return true;
             },
             warnings, cancellationToken).ConfigureAwait(false);
-
-        return WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success(items, "COM Native Search Completed") with { Warnings = warnings };
+        return items;
     }
 
     [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Windows Update COM dynamic invocation is protected by try-catch fallback.")]
@@ -343,7 +356,7 @@ public sealed class ComWindowsUpdateService(
         try
         {
             var searchError = await FindInstallGroupsAsync(
-                ResolveSearchTargets(), targetUpdates,
+                ResolveSearchTargets(), options.SearchFirst, targetUpdates,
                 (serviceId, targetMap, matchedKeys, token) => FindInstallGroupAsync(serviceId, options, targetMap, matchedKeys, token),
                 groups, warnings, cancellationToken).ConfigureAwait(false);
             if (searchError is not null)
@@ -351,6 +364,7 @@ public sealed class ComWindowsUpdateService(
                 return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(searchError, string.Empty);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var group in groups)
             {
                 dynamic collection = group.Collection;
@@ -368,7 +382,7 @@ public sealed class ComWindowsUpdateService(
                 groups,
                 (group, token) => DownloadAndInstallAsync(group, options, targetUpdates.Count, progress, token),
                 options.DownloadOnly ? "COM Native Download Completed" : "COM Native Install Completed",
-                logger, cancellationToken).ConfigureAwait(false);
+                logger, cancellationToken, processedRows).ConfigureAwait(false);
             if (outcome.Succeeded)
             {
                 progress?.Report(new OperationProgress("WindowsUpdate", WingetProgressPhase.Completed, 100, targetUpdates.Count, targetUpdates.Count));
@@ -386,27 +400,34 @@ public sealed class ComWindowsUpdateService(
     }
 
     /// <summary>
-    /// Processes one group at a time and stops at the first failure. Earlier groups may already be installed, so their
-    /// rows are returned with the failure, also when the later group throws. A first group that throws has no rows to
-    /// keep: the exception reaches the caller, which decides whether the PowerShell fallback is safe.
+    /// Processes one group at a time and stops at the first failure or cancellation. Earlier groups may already be
+    /// installed, so their rows are returned with the failure or cancellation, also when the later group throws. A first
+    /// group that throws has no rows to keep: the exception reaches the caller, which decides whether the PowerShell
+    /// fallback is safe. Rows are also reported after each group, for a caller that may lose the final outcome.
     /// </summary>
     internal static async Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> ProcessInstallGroupsAsync(
         IReadOnlyList<InstallGroup> groups,
         Func<InstallGroup, CancellationToken, Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>>> process,
         string completedOutput,
         ILogger? logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<IReadOnlyList<WindowsUpdateInstallResult>>? processedRows = null)
     {
         var results = new List<WindowsUpdateInstallResult>();
         foreach (var group in groups)
         {
-            cancellationToken.ThrowIfCancellationRequested();
             WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> outcome;
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 outcome = await process(group, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (results.Count > 0 && ex is not OperationCanceledException and not OutOfMemoryException)
+            catch (OperationCanceledException) when (results.Count > 0 && cancellationToken.IsCancellationRequested)
+            {
+                logger?.LogInformation("Windows Update COM install was cancelled after {Count} updates from earlier services were processed.", results.Count);
+                return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Cancelled(results);
+            }
+            catch (Exception ex) when (results.Count > 0 && ex is not OutOfMemoryException)
             {
                 logger?.LogError(ex, "Windows Update COM install failed after {Count} updates from earlier services were processed.", results.Count);
                 outcome = WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new WindowsUpdateError(DescribeFailure(ex)), string.Empty);
@@ -421,6 +442,7 @@ public sealed class ComWindowsUpdateService(
             }
 
             results.AddRange(outcome.Rows);
+            processedRows?.Report(outcome.Rows);
         }
 
         return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(results, completedOutput);
@@ -441,10 +463,12 @@ public sealed class ComWindowsUpdateService(
 
     /// <summary>
     /// Fills <paramref name="groups"/> with the selected updates, one group per service that offers them, and stops
-    /// searching when all are found. Returns the reason when the installation must not start.
+    /// searching when all are found. The services in <paramref name="searchFirst"/> come first, so an unrelated service
+    /// that does not respond is not reached while they still offer the updates. Returns the reason when the installation must not start.
     /// </summary>
     internal static async Task<WindowsUpdateError?> FindInstallGroupsAsync(
         IReadOnlyList<WindowsUpdateSearchTarget> searchTargets,
+        IReadOnlyList<WindowsUpdateOfferingService> searchFirst,
         IReadOnlyList<WindowsUpdateIdentity> targetUpdates,
         Func<string?, IReadOnlyDictionary<string, WindowsUpdateIdentity>, HashSet<string>, CancellationToken, Task<InstallGroup>> find,
         List<InstallGroup> groups,
@@ -458,7 +482,7 @@ public sealed class ComWindowsUpdateService(
         // Each update is installed through the service that offered it, one service at a time. A search gets its own
         // copy of the matched keys, so one that fails or is left behind cannot mark an update as found.
         var searchesEnded = await WindowsUpdateServiceSearch.RunAsync(
-            searchTargets,
+            WindowsUpdateServiceSearch.Order(searchTargets, searchFirst),
             (target, token) => find(target.ServiceId, targetMap, new HashSet<string>(matchedKeys, StringComparer.OrdinalIgnoreCase), token),
             (_, group) =>
             {
@@ -591,8 +615,6 @@ public sealed class ComWindowsUpdateService(
             TryReleaseCom((object)downloader);
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-
         if (options.DownloadOnly)
         {
             // Same as Settings' "Download" without "Install": updates stay staged for a later install.
@@ -602,6 +624,7 @@ public sealed class ComWindowsUpdateService(
             return WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(downloaded, "COM Native Download Completed");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(new OperationProgress("WindowsUpdate", WingetProgressPhase.Installing, 0, 0, totalCount));
 
         dynamic installer = session.CreateUpdateInstaller();

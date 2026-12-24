@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text;
@@ -19,12 +20,18 @@ public sealed class WindowsUpdateWorkerService(
 {
     public const string Switch = "--windows-update-worker";
     private const string ProgressMarker = "progress:";
+    private const string ProcessedMarker = "processed:";
     private const string ResultMarker = "result:";
     private const int CancelledExitCode = 2;
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan ChangeTimeout = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan AbortGrace = TimeSpan.FromSeconds(30);
     private static WindowsUpdateWorkerJson Json => WindowsUpdateWorkerJson.Default;
+
+    // Settable so tests can replace the worker and do not wait in real time.
+    internal string? Executable { get; init; } = Environment.ProcessPath;
+    internal TimeSpan InstallLimit { get; init; } = ChangeTimeout;
+    internal TimeSpan WorkerGrace { get; init; } = AbortGrace;
 
     public Task<WindowsUpdateOperationOutcome<WindowsUpdateItem>> ScanAsync(WindowsUpdateOptions options,
         CancellationToken cancellationToken) =>
@@ -34,7 +41,7 @@ public sealed class WindowsUpdateWorkerService(
     public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> InstallAsync(
         IReadOnlyList<WindowsUpdateIdentity> updates, WindowsUpdateOptions options, CancellationToken cancellationToken,
         IProgress<OperationProgress>? progress = null) =>
-        RunAsync(new(WindowsUpdateWorkerOperation.Install, updates, options), ChangeTimeout, progress,
+        RunAsync(new(WindowsUpdateWorkerOperation.Install, updates, options), InstallLimit, progress,
             Json.WindowsUpdateOperationOutcomeWindowsUpdateInstallResult, cancellationToken);
 
     public Task<WindowsUpdateOperationOutcome<WindowsUpdateHistoryEntry>> GetHistoryAsync(
@@ -59,7 +66,7 @@ public sealed class WindowsUpdateWorkerService(
         JsonTypeInfo<WindowsUpdateOperationOutcome<T>> resultType, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var executable = Environment.ProcessPath ?? throw new InvalidOperationException("OnlyWinget executable path is unavailable.");
+        var executable = Executable ?? throw new InvalidOperationException("OnlyWinget executable path is unavailable.");
         var eventId = Guid.NewGuid().ToString("N");
         using var abort = new EventWaitHandle(false, EventResetMode.ManualReset, EventName(eventId));
         using var deadline = new CancellationTokenSource(timeout);
@@ -67,17 +74,23 @@ public sealed class WindowsUpdateWorkerService(
         using var stopWorker = new CancellationTokenSource();
         using var registration = requestAbort.Token.Register(() =>
         {
-            stopWorker.CancelAfter(AbortGrace);
+            stopWorker.CancelAfter(WorkerGrace);
             abort.Set();
         });
         requestAbort.Token.ThrowIfCancellationRequested();
 
+        // Rows the worker finished before it was cancelled, stopped or lost: they may describe installed updates.
+        var processed = new ConcurrentQueue<T>();
         ExternalProcessResult process;
         try
         {
-            var output = progress is null ? null : new InlineProgress<string>(line =>
+            var output = new InlineProgress<string>(line =>
             {
-                if (line.StartsWith(ProgressMarker, StringComparison.Ordinal))
+                if (line.StartsWith(ProcessedMarker, StringComparison.Ordinal))
+                {
+                    foreach (var row in JsonSerializer.Deserialize(line[ProcessedMarker.Length..], resultType)?.Rows ?? []) processed.Enqueue(row);
+                }
+                else if (progress is not null && line.StartsWith(ProgressMarker, StringComparison.Ordinal))
                 {
                     var update = JsonSerializer.Deserialize(line[ProgressMarker.Length..], Json.WindowsUpdateWorkerProgress);
                     if (update is not null) progress.Report(update.ToProgress());
@@ -89,14 +102,13 @@ public sealed class WindowsUpdateWorkerService(
         }
         catch (OperationCanceledException) when (stopWorker.IsCancellationRequested)
         {
-            return Uncertain<T>("The Windows Update worker did not finish cancellation within 30 seconds.", string.Empty);
+            return Uncertain("The Windows Update worker did not finish cancellation within 30 seconds.", string.Empty, processed.ToArray());
         }
 
         if (process.ExitCode == CancelledExitCode && requestAbort.IsCancellationRequested)
         {
             token.ThrowIfCancellationRequested();
-            return WindowsUpdateOperationOutcome<T>.Failure(
-                new WindowsUpdateError("Windows Update timed out and the worker confirmed cancellation. Check the current Windows Update state before retrying."), string.Empty);
+            return WindowsUpdateOperationOutcome<T>.Failure(TimedOut, string.Empty);
         }
 
         if (process.Succeeded)
@@ -107,7 +119,10 @@ public sealed class WindowsUpdateWorkerService(
             {
                 if (line is not null && JsonSerializer.Deserialize(line[ResultMarker.Length..], resultType) is { } result)
                 {
-                    return result;
+                    // The worker cannot tell the operation limit from a user cancellation.
+                    return result.IsCancelled && !token.IsCancellationRequested
+                        ? result with { IsCancelled = false, Error = TimedOut }
+                        : result;
                 }
             }
             catch (JsonException exception)
@@ -116,15 +131,18 @@ public sealed class WindowsUpdateWorkerService(
             }
         }
 
-        return Uncertain<T>($"The Windows Update worker exited without a usable result (exit {process.ExitCode}).",
-            process.StandardError);
+        return Uncertain($"The Windows Update worker exited without a usable result (exit {process.ExitCode}).",
+            process.StandardError, processed.ToArray());
     }
 
-    private WindowsUpdateOperationOutcome<T> Uncertain<T>(string message, string details)
+    private static WindowsUpdateError TimedOut { get; } =
+        new("Windows Update timed out and the worker confirmed cancellation. Check the current Windows Update state before retrying.");
+
+    private WindowsUpdateOperationOutcome<T> Uncertain<T>(string message, string details, IReadOnlyList<T> processed)
     {
         logger?.LogWarning("Windows Update worker state is uncertain. {Message} {Details}", message, details);
-        return WindowsUpdateOperationOutcome<T>.Failure(new WindowsUpdateError(
-            message + " Windows Update may still be active. Check its state before retrying."), details);
+        return new WindowsUpdateOperationOutcome<T>(false, processed, details, new WindowsUpdateError(
+            message + " Windows Update may still be active. Check its state before retrying."));
     }
 
     public static async Task<int> RunWorkerAsync(string eventId, int parentId)
@@ -154,8 +172,11 @@ public sealed class WindowsUpdateWorkerService(
                 token.ThrowIfCancellationRequested();
 
                 var processRunner = new ProcessExternalProcessRunner();
-                var fallback = new PowerShellWindowsUpdateService(processRunner, new SystemCapabilityService(processRunner));
-                var service = new ComWindowsUpdateService(fallback);
+                var processedRows = new InlineProgress<IReadOnlyList<WindowsUpdateInstallResult>>(rows => Console.WriteLine(ProcessedMarker +
+                    JsonSerializer.Serialize(WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(rows, string.Empty),
+                        Json.WindowsUpdateOperationOutcomeWindowsUpdateInstallResult)));
+                var fallback = new PowerShellWindowsUpdateService(processRunner, new SystemCapabilityService(processRunner), processedRows);
+                var service = new ComWindowsUpdateService(fallback, processedRows: processedRows);
                 var management = new ComWindowsUpdateManagementService();
                 var progress = new InlineProgress<OperationProgress>(update => Console.WriteLine(ProgressMarker +
                     JsonSerializer.Serialize(WindowsUpdateWorkerProgress.FromProgress(update), Json.WindowsUpdateWorkerProgress)));

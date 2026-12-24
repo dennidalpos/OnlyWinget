@@ -525,7 +525,7 @@ public sealed class WingetInfrastructureTests
     [Fact]
     public void WindowsUpdateProgressParserStripsMarkerLinesFromDiagnosticText()
     {
-        var text = "##OWU-PROGRESS##Downloading##10\r\nActual error message\r\n##OWU-PROGRESS##Installing##50";
+        var text = "##OWU-PROGRESS##Downloading##10\r\nActual error message\r\n##OWU-SEARCH-ACTIVE##\r\n##OWU-PROGRESS##Installing##50";
 
         var cleaned = WindowsUpdateProgressParser.StripMarkerLines(text);
 

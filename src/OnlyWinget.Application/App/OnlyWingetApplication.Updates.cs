@@ -338,9 +338,13 @@ public sealed partial class OnlyWingetApplication
                 async cancellationToken =>
                 {
                     RequireWindowsUpdate();
-                    var selected = ReadState(() => all
-                        ? windowsUpdates.Where(update => !update.IsHidden).Select(update => update.Identity).ToArray()
-                        : windowsUpdateSelection.Selected.ToArray());
+                    var (selected, searchFirst) = ReadState(() =>
+                    {
+                        var identities = all
+                            ? windowsUpdates.Where(update => !update.IsHidden).Select(update => update.Identity).ToArray()
+                            : windowsUpdateSelection.Selected.ToArray();
+                        return (identities, OfferingServices(identities));
+                    });
                     if (selected.Length == 0)
                     {
                         throw new InvalidOperationException(all
@@ -357,12 +361,17 @@ public sealed partial class OnlyWingetApplication
                         progress?.Report(update);
                         NotifyStateChanged();
                     });
-                    var outcome = await windowsUpdateService.InstallAsync(selected, options, cancellationToken, forwardingProgress).ConfigureAwait(false);
+                    var outcome = await windowsUpdateService.InstallAsync(selected, options with { SearchFirst = searchFirst }, cancellationToken, forwardingProgress).ConfigureAwait(false);
                     RecordWindowsServiceWarnings(outcome.Warnings);
-                    // A failed outcome can still carry rows for updates already processed: record them before reporting the error.
+                    // A failed or cancelled outcome can still carry rows for updates already processed: record them before reporting the error.
                     var selectedKeys = selected.Select(WindowsUpdateFingerprint).ToHashSet(StringComparer.Ordinal);
                     var rows = outcome.Rows.Where(result => selectedKeys.Contains(WindowsUpdateFingerprint(result.Identity))).ToArray();
                     RecordWindowsInstallResults(rows);
+                    if (outcome.IsCancelled)
+                    {
+                        throw new OperationCanceledException(cancellationToken);
+                    }
+
                     if (!outcome.Succeeded)
                     {
                         var errorMsg = !string.IsNullOrWhiteSpace(outcome.Error?.Message)
@@ -391,6 +400,17 @@ public sealed partial class OnlyWingetApplication
                 },
                 "Unable to install Windows updates.")
             .ConfigureAwait(false);
+    }
+
+    /// <summary>The services that offered these updates in the last scan. Read it together with the selection.</summary>
+    private WindowsUpdateOfferingService[] OfferingServices(IEnumerable<WindowsUpdateIdentity> selected)
+    {
+        var keys = selected.Select(WindowsUpdateFingerprint).ToHashSet(StringComparer.Ordinal);
+        return windowsUpdates.Where(update => keys.Contains(WindowsUpdateFingerprint(update.Identity)))
+            .Select(update => update.Service)
+            .OfType<WindowsUpdateOfferingService>()
+            .Distinct()
+            .ToArray();
     }
 
     /// <summary>Shows and logs the additional services that were not searched, also when the operation failed.</summary>

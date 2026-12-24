@@ -11,6 +11,12 @@ public static class WindowsUpdateProgressParser
 {
     public const string MarkerPrefix = "##OWU-PROGRESS##";
 
+    /// <summary>The line that the scripts write when a search on an additional service may still be active.</summary>
+    public const string SearchActiveMarker = "##OWU-SEARCH-ACTIVE##";
+
+    /// <summary>Starts the line that the install script writes for each processed update, followed by its JSON.</summary>
+    public const string RowPrefix = "##OWU-ROW##";
+
     public static OperationProgress? Parse(string rawLine, int totalUpdates)
     {
         if (string.IsNullOrEmpty(rawLine) || !rawLine.StartsWith(MarkerPrefix, StringComparison.Ordinal))
@@ -46,5 +52,7 @@ public static class WindowsUpdateProgressParser
             : string.Join(
                 Environment.NewLine,
                 text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                    .Where(line => !line.StartsWith(MarkerPrefix, StringComparison.Ordinal)));
+                    .Where(line => !line.StartsWith(MarkerPrefix, StringComparison.Ordinal)
+                        && !line.StartsWith(RowPrefix, StringComparison.Ordinal)
+                        && !line.StartsWith(SearchActiveMarker, StringComparison.Ordinal)));
 }

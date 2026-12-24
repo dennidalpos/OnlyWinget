@@ -261,12 +261,126 @@ public sealed class WindowsUpdateServiceSearchTests
 
     [Fact]
     [SupportedOSPlatform("windows")]
+    public async Task ScanRemembersTheFirstServiceThatOffersEachUpdate()
+    {
+        var items = await ComWindowsUpdateService.CollectScanAsync([Primary, Broken, Healthy], (id, _) => Task.FromResult(id switch
+        {
+            null => new List<WindowsUpdateItem> { Item("a") },
+            "broken-id" => [Item("a"), Item("b")],
+            _ => [Item("b"), Item("c")]
+        }), [], CancellationToken.None);
+
+        Assert.Equal(["a", "b", "c"], items.Select(item => item.Identity.UpdateId));
+        Assert.Equal([new(null), new("broken-id"), new("healthy-id")], items.Select(item => item.Service!));
+
+        static WindowsUpdateItem Item(string id) => new(Update(id), id, null, null, [], [], 0, false, false);
+    }
+
+    [Fact]
+    public void OfferingServicesComeFirstInScanOrderAndTheDefaultServiceIsNotAnUnknownOne()
+    {
+        WindowsUpdateSearchTarget[] targets = [Primary, Broken, Healthy];
+
+        Assert.Equal(targets, WindowsUpdateServiceSearch.Order(targets, []));
+        Assert.Equal([Healthy, Primary, Broken], WindowsUpdateServiceSearch.Order(targets, [new("HEALTHY-ID")]));
+        Assert.Equal([Primary, Healthy, Broken], WindowsUpdateServiceSearch.Order(targets, [new("healthy-id"), new(null)]));
+        Assert.Equal(targets, WindowsUpdateServiceSearch.Order(targets, [new("removed-id")]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [SupportedOSPlatform("windows")]
+    public async Task BlockedServiceIsReachedOnlyWhenTheOfferingServiceIsUnknown(bool known)
+    {
+        var searched = new List<string?>();
+        var (error, groups, warnings) = await FindGroupsAsync([Primary, Broken, Healthy], [Update("b")], (id, _) =>
+        {
+            searched.Add(id);
+            if (id == "healthy-id") return Task.FromResult(Group("b"));
+            if (id is null) return Task.FromResult(new ComWindowsUpdateService.InstallGroup(new object(), new object(), []));
+            Hang();
+            return new TaskCompletionSource<ComWindowsUpdateService.InstallGroup>().Task;
+        }, known ? [new("healthy-id")] : []);
+
+        Assert.Single(groups);
+        if (known)
+        {
+            Assert.Null(error);
+            Assert.Empty(warnings);
+            Assert.Equal(["healthy-id"], searched);
+        }
+        else
+        {
+            Assert.Contains("Installation was not started", error?.Message);
+            Assert.Equal([null, "broken-id", "healthy-id"], searched);
+        }
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task ServiceThatNoLongerOffersTheUpdateIsFollowedByTheOthers()
+    {
+        var searched = new List<string?>();
+        var (error, groups, _) = await FindGroupsAsync([Primary, Healthy], [Update("a")], (id, _) =>
+        {
+            searched.Add(id);
+            return Task.FromResult(id is null ? Group("a") : new ComWindowsUpdateService.InstallGroup(new object(), new object(), []));
+        }, new WindowsUpdateOfferingService("healthy-id"));
+
+        Assert.Null(error);
+        Assert.Single(groups);
+        Assert.Equal(["healthy-id", null], searched);
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task HideSearchesTheOfferingServiceFirst()
+    {
+        IDictionary<string, object?> update = new System.Dynamic.ExpandoObject();
+        var searched = new List<string?>();
+
+        var outcome = await ComWindowsUpdateManagementService.ChangeHidden([Update("a")], true, [Primary, Broken, Healthy], [new("healthy-id")],
+            (id, _, _) =>
+            {
+                searched.Add(id);
+                return Task.FromResult(new ComWindowsUpdateManagementService.VisibilityTargets(new object(), [(update, "a", Update("a"))]));
+            }, CancellationToken.None);
+
+        Assert.True(Assert.Single(outcome.Rows).Succeeded);
+        Assert.Equal(["healthy-id"], searched);
+    }
+
+    [Fact]
+    public void OfferingServicesAndCancellationRoundTripThroughTheWorkerJson()
+    {
+        var json = WindowsUpdateWorkerJson.Default;
+        var request = new WindowsUpdateWorkerRequest(WindowsUpdateWorkerOperation.Install, [Update("a")],
+            new WindowsUpdateOptions(DownloadOnly: true) { SearchFirst = [new(null), new("id-1")] });
+        var item = new WindowsUpdateItem(Update("a"), "a", null, null, [], [], 0, false, false);
+        var scan = WindowsUpdateOperationOutcome<WindowsUpdateItem>.Success([item, item with { Service = new(null) }, item with { Service = new("id-1") }], string.Empty);
+        var cancelled = WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Cancelled([new(Update("a"), "a", true, true, "2", null)]);
+
+        var requestCopy = JsonSerializer.Deserialize(JsonSerializer.Serialize(request, json.WindowsUpdateWorkerRequest), json.WindowsUpdateWorkerRequest);
+        var scanCopy = JsonSerializer.Deserialize(JsonSerializer.Serialize(scan, json.WindowsUpdateOperationOutcomeWindowsUpdateItem), json.WindowsUpdateOperationOutcomeWindowsUpdateItem);
+        var cancelledCopy = JsonSerializer.Deserialize(JsonSerializer.Serialize(cancelled, json.WindowsUpdateOperationOutcomeWindowsUpdateInstallResult), json.WindowsUpdateOperationOutcomeWindowsUpdateInstallResult);
+
+        Assert.True(requestCopy!.Options!.DownloadOnly);
+        Assert.Equal(request.Options!.SearchFirst, requestCopy.Options.SearchFirst);
+        Assert.Empty(JsonSerializer.Deserialize("""{"Operation":0,"Options":{"IncludeSoftware":true}}""", json.WindowsUpdateWorkerRequest)!.Options!.SearchFirst);
+        Assert.Equal([null, new(null), new("id-1")], scanCopy!.Rows.Select(row => row.Service));
+        Assert.True(cancelledCopy!.IsCancelled);
+        Assert.Equal(cancelled.Rows, cancelledCopy.Rows);
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
     public async Task HideKeepsTheHealthyResultsAndReturnsTheWarning()
     {
         IDictionary<string, object?> update = new System.Dynamic.ExpandoObject();
         update["IsHidden"] = false;
 
-        var outcome = await ComWindowsUpdateManagementService.ChangeHidden([Update("a"), Update("b")], true, [Primary, Broken],
+        var outcome = await ComWindowsUpdateManagementService.ChangeHidden([Update("a"), Update("b")], true, [Primary, Broken], [],
             (id, _, _) => id is null
                 ? Task.FromResult(new ComWindowsUpdateManagementService.VisibilityTargets(new object(), [(update, "a", Update("a"))]))
                 : Task.FromException<ComWindowsUpdateManagementService.VisibilityTargets>(new InvalidOperationException("Service failure.")),
@@ -296,11 +410,12 @@ public sealed class WindowsUpdateServiceSearchTests
     [SupportedOSPlatform("windows")]
     private async Task<(WindowsUpdateError? Error, List<ComWindowsUpdateService.InstallGroup> Groups, List<WindowsUpdateServiceWarning> Warnings)> FindGroupsAsync(
         WindowsUpdateSearchTarget[] targets, WindowsUpdateIdentity[] selected,
-        Func<string?, HashSet<string>, Task<ComWindowsUpdateService.InstallGroup>> find)
+        Func<string?, HashSet<string>, Task<ComWindowsUpdateService.InstallGroup>> find,
+        params WindowsUpdateOfferingService[] searchFirst)
     {
         var groups = new List<ComWindowsUpdateService.InstallGroup>();
         var warnings = new List<WindowsUpdateServiceWarning>();
-        var error = await ComWindowsUpdateService.FindInstallGroupsAsync(targets, selected,
+        var error = await ComWindowsUpdateService.FindInstallGroupsAsync(targets, searchFirst, selected,
             (id, _, matched, _) => find(id, matched), groups, warnings, CancellationToken.None, time);
         return (error, groups, warnings);
     }

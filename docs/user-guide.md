@@ -114,7 +114,7 @@ flowchart TD
 
 Installation validates IDs/revisions for the complete selection before accepting selected EULAs, downloading and installing. Required elevation and restart warnings remain meaningful. MSRC severity is displayed when available; a detected restart field is not a prediction for every future installation.
 
-The PowerShell fallback is for unavailable COM activation; it does not automatically retry a failed COM installation. Windows Update runs in a separate process. Cancel requests native abort and allows up to 30 seconds for cleanup. Cancellation cannot roll back changes. If interruption/cleanup is unconfirmed, the app reports uncertainty. Inspect Windows Update's actual state before retrying. See [metadata limits](operations.md#windows-update-metadata).
+The PowerShell fallback is for unavailable COM activation; it does not automatically retry a failed COM installation. Windows Update runs in a separate process. Cancel requests native abort and allows up to 30 seconds for cleanup. Cancellation cannot roll back changes. Updates already processed before the cancellation keep their result in **Status** and **Activity**, with a restart notice when one is needed; those of the interrupted service have no result, so check **History**. If interruption/cleanup is unconfirmed, the app reports uncertainty. Inspect Windows Update's actual state before retrying. See [metadata limits](operations.md#windows-update-metadata).
 
 ## 5. Sources
 

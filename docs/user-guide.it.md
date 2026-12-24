@@ -114,7 +114,7 @@ flowchart TD
 
 Avviando l'installazione, l'app accetta le EULA degli aggiornamenti selezionati dopo aver verificato la selezione completa. La gravità MSRC appare quando disponibile; il campo riavvio indica lo stato rilevato, non una previsione per ogni installazione futura.
 
-Il fallback PowerShell serve quando COM non è attivabile: non ripete automaticamente un'installazione COM fallita. Windows Update viene eseguito in un processo separato. Annulla richiede l’interruzione nativa e concede fino a 30 secondi per la pulizia. Se l’interruzione o la pulizia nativa non sono confermate, l’app segnala uno stato incerto. La cancellazione non effettua rollback; consulta il servizio Windows Update prima di un nuovo tentativo. Per i limiti delle prove reali, vedi [Operazioni](operations.md#windows-update-metadata).
+Il fallback PowerShell serve quando COM non è attivabile: non ripete automaticamente un'installazione COM fallita. Windows Update viene eseguito in un processo separato. Annulla richiede l’interruzione nativa e concede fino a 30 secondi per la pulizia. Se l’interruzione o la pulizia nativa non sono confermate, l’app segnala uno stato incerto. Gli aggiornamenti già elaborati prima dell’annullamento conservano l’esito in **Stato** e in **Attività**, con l’avviso di riavvio quando serve; quelli del servizio interrotto non hanno un esito, quindi controlla la **Cronologia**. La cancellazione non effettua rollback; consulta il servizio Windows Update prima di un nuovo tentativo. Per i limiti delle prove reali, vedi [Operazioni](operations.md#windows-update-metadata).
 
 ## 5. Gestire le sorgenti
 

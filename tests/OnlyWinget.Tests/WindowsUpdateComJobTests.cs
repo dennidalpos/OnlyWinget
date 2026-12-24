@@ -87,6 +87,42 @@ public sealed class WindowsUpdateComJobTests
         Assert.Equal(0, ends);
     }
 
+    [Fact]
+    public async Task CancellationAfterTheJobHasCompletedKeepsItsResult()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var expected = new object();
+
+        var result = await WindowsUpdateComJob.RunAsync(callback =>
+        {
+            ((IWindowsUpdateCompletionCallback)callback).Invoke(expected, new object());
+            cancellation.Cancel();
+            return expected;
+        }, job => job, _ => throw new InvalidOperationException("A completed job must not be aborted."), _ => { }, cancellation.Token);
+
+        Assert.Same(expected, result);
+    }
+
+    [Fact]
+    public async Task JobThatCompletesWhileItIsCancelledIsEitherReadOrAborted()
+    {
+        for (var attempt = 0; attempt < 2000; attempt++)
+        {
+            using var cancellation = new CancellationTokenSource();
+            IWindowsUpdateCompletionCallback? callback = null;
+            var ended = false;
+            var aborted = false;
+            var job = WindowsUpdateComJob.RunAsync(started => { callback = (IWindowsUpdateCompletionCallback)started; return started; },
+                result => { ended = true; return result; }, _ => aborted = true, _ => { }, cancellation.Token);
+
+            Parallel.Invoke(cancellation.Cancel, () => callback!.Invoke(new object(), new object()));
+            var cancelled = await Record.ExceptionAsync(() => job) is OperationCanceledException;
+
+            Assert.Equal(cancelled, aborted);
+            Assert.Equal(!cancelled, ended);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

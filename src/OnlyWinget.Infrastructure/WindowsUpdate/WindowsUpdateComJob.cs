@@ -43,12 +43,15 @@ internal static class WindowsUpdateComJob
             try
             {
                 await callback.Completion.WaitAsync(cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                FinishStep(abort, job, "abort");
-                throw;
+                // A job that has completed in the meantime is read: an installation's results must not be lost to a late cancellation.
+                if (!callback.Completion.IsCompleted)
+                {
+                    FinishStep(abort, job, "abort");
+                    throw;
+                }
             }
 
             return end(job);

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using OnlyWinget.Application.System;
 using OnlyWinget.Application.WindowsUpdate;
 using OnlyWinget.Infrastructure.WindowsUpdate;
 
@@ -31,6 +32,7 @@ public sealed class WindowsUpdateInstallGroupsTests
         });
 
         Assert.False(outcome.Succeeded);
+        Assert.False(outcome.IsCancelled);
         Assert.Equal("a", Assert.Single(outcome.Rows).Title);
         Assert.Contains("already processed", outcome.Error?.Message);
         Assert.Equal(["a", "b"], processed);
@@ -57,10 +59,59 @@ public sealed class WindowsUpdateInstallGroupsTests
         Assert.Equal("Download failed.", outcome.Error?.Message);
     }
 
+    [Theory]
+    [InlineData("a")]
+    [InlineData("b")]
+    public async Task CancellationAfterAProcessedGroupKeepsItsRowsAndIsReportedAsCancelled(string cancelledDuring)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var processed = new List<string>();
+        var reported = new List<string>();
+
+        // During "a" the group still completes, so the cancellation is noticed before "b" starts.
+        var outcome = await RunAsync(["a", "b", "c"], id =>
+        {
+            processed.Add(id);
+            if (id == cancelledDuring) cancellation.Cancel();
+            if (id == "b") cancellation.Token.ThrowIfCancellationRequested();
+            return Installed(id);
+        }, cancellation.Token, reported);
+
+        Assert.True(outcome.IsCancelled);
+        Assert.False(outcome.Succeeded);
+        Assert.Equal("a", Assert.Single(outcome.Rows).Title);
+        Assert.Equal(cancelledDuring == "a" ? ["a"] : ["a", "b"], processed);
+        Assert.Equal(["a"], reported);
+    }
+
     [Fact]
-    public async Task CancellationInALaterGroupIsNotReportedAsAFailure() =>
-        await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            RunAsync(["a", "b"], id => id == "a" ? Installed(id) : throw new OperationCanceledException()));
+    public async Task UncertainStopAfterACancellationKeepsTheRowsButIsNotACancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+
+        var outcome = await RunAsync(["a", "b"], id =>
+        {
+            if (id == "a") return Installed(id);
+            cancellation.Cancel();
+            throw new WindowsUpdateComCompletionException("Its state is uncertain.", new InvalidOperationException());
+        }, cancellation.Token);
+
+        Assert.False(outcome.IsCancelled);
+        Assert.Equal("a", Assert.Single(outcome.Rows).Title);
+        Assert.Contains("state is uncertain", outcome.Error?.Message);
+    }
+
+    [Fact]
+    public async Task CancellationWithoutProcessedGroupsReachesTheCaller()
+    {
+        using var cancellation = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(["a", "b"], _ =>
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        }, cancellation.Token));
+    }
 
     [Fact]
     public async Task AllGroupsReturnTheirRowsInOrder()
@@ -72,7 +123,8 @@ public sealed class WindowsUpdateInstallGroupsTests
     }
 
     private static Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> RunAsync(
-        string[] ids, Func<string, WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> process) =>
+        string[] ids, Func<string, WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> process,
+        CancellationToken cancellationToken = default, List<string>? reported = null) =>
         ComWindowsUpdateService.ProcessInstallGroupsAsync(
             [.. ids.Select(id => new ComWindowsUpdateService.InstallGroup(new object(), new object(), [(id, new WindowsUpdateIdentity(id, 1))]))],
             async (group, _) =>
@@ -80,7 +132,8 @@ public sealed class WindowsUpdateInstallGroupsTests
                 await Task.Yield();
                 return process(group.Items[0].Title);
             },
-            "done", null, CancellationToken.None);
+            "done", null, cancellationToken,
+            new InlineProgress<IReadOnlyList<WindowsUpdateInstallResult>>(rows => reported?.AddRange(rows.Select(row => row.Title))));
 
     private static WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> Installed(string id) =>
         WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success(

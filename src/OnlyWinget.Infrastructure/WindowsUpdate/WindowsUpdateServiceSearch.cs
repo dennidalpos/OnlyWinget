@@ -7,7 +7,7 @@ namespace OnlyWinget.Infrastructure.WindowsUpdate;
 internal sealed record WindowsUpdateSearchTarget(string? ServiceId, string? Name = null);
 
 /// <summary>
-/// Searches the primary service and then the additional ones. Only the primary search can fail the operation: an
+/// Searches the primary service and the additional ones. Only the primary search can fail the operation: an
 /// additional service gets a limited time, and its failure or timeout becomes a warning.
 /// </summary>
 internal static class WindowsUpdateServiceSearch
@@ -16,6 +16,15 @@ internal static class WindowsUpdateServiceSearch
 
     // Time for the native abort and cleanup after the limit, before the search is left behind.
     internal static readonly TimeSpan AbortGrace = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Puts the services that offered the selected updates before the others. Both parts keep the scan order, in which the
+    /// first service that offers an update wins, so an update offered by several services keeps the same one.
+    /// </summary>
+    internal static IReadOnlyList<WindowsUpdateSearchTarget> Order(
+        IReadOnlyList<WindowsUpdateSearchTarget> targets, IReadOnlyList<WindowsUpdateOfferingService> searchFirst) =>
+        targets.OrderBy(target => searchFirst.Any(service =>
+            string.Equals(service.ServiceId, target.ServiceId, StringComparison.OrdinalIgnoreCase)) ? 0 : 1).ToArray();
 
     /// <summary>
     /// Runs the searches one at a time and passes each result to <paramref name="accept"/>, which returns false when no

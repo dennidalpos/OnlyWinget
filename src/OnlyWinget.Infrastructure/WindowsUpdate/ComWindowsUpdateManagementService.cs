@@ -29,7 +29,7 @@ public sealed partial class ComWindowsUpdateManagementService(
     {
         // Hiding applies to what the user currently sees (not hidden); unhiding to the hidden list.
         var searchOptions = options with { ShowHidden = !hidden, IncludeOptionalUpdates = true, IncludeSoftware = true, IncludeDrivers = true };
-        return RunAsync(() => ChangeHidden(updates, hidden, ComWindowsUpdateService.ResolveSearchTargets(),
+        return RunAsync(() => ChangeHidden(updates, hidden, ComWindowsUpdateService.ResolveSearchTargets(), options.SearchFirst,
                 (serviceId, wanted, token) => FindVisibilityTargetsAsync(serviceId, searchOptions, wanted, token), cancellationToken).GetAwaiter().GetResult(),
             ex => WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(ToError(ex), string.Empty),
             cancellationToken);
@@ -190,6 +190,7 @@ public sealed partial class ComWindowsUpdateManagementService(
         IReadOnlyList<WindowsUpdateIdentity> targets,
         bool hidden,
         IReadOnlyList<WindowsUpdateSearchTarget> searchTargets,
+        IReadOnlyList<WindowsUpdateOfferingService> searchFirst,
         Func<string?, IReadOnlyDictionary<string, WindowsUpdateIdentity>, CancellationToken, Task<VisibilityTargets>> find,
         CancellationToken cancellationToken)
     {
@@ -200,7 +201,7 @@ public sealed partial class ComWindowsUpdateManagementService(
         // An update can come from any registered service, as in the scan. The search only reads; the changes are made
         // here, so a search that is left behind cannot change visibility later.
         await WindowsUpdateServiceSearch.RunAsync(
-            searchTargets,
+            WindowsUpdateServiceSearch.Order(searchTargets, searchFirst),
             (target, token) => find(target.ServiceId, wanted, token),
             (target, found) =>
             {

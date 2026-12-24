@@ -62,7 +62,11 @@ public sealed partial class OnlyWingetApplication
         WindowsUpdateOptions options,
         CancellationToken callerCancellationToken)
     {
-        var selected = ReadState(() => windowsUpdateSelection.Selected.ToArray());
+        var (selected, searchFirst) = ReadState(() =>
+        {
+            var identities = windowsUpdateSelection.Selected.ToArray();
+            return (identities, OfferingServices(identities));
+        });
         return await RunAsync(
                 ApplicationBusyState.ManagingWindowsUpdates,
                 callerCancellationToken,
@@ -75,7 +79,7 @@ public sealed partial class OnlyWingetApplication
                         throw new InvalidOperationException(UserText("Error_WindowsSelectForVisibility", "Select at least one Windows update first."));
                     }
 
-                    var outcome = await management.SetHiddenAsync(selected, hidden, options, cancellationToken).ConfigureAwait(false);
+                    var outcome = await management.SetHiddenAsync(selected, hidden, options with { SearchFirst = searchFirst }, cancellationToken).ConfigureAwait(false);
                     RecordWindowsServiceWarnings(outcome.Warnings);
                     if (!outcome.Succeeded)
                     {

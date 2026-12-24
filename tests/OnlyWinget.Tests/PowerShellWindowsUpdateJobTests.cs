@@ -177,7 +177,8 @@ function New-Object {
         Assert.Contains("not found", install.Error?.Message);
         Assert.False(failedInstall.Succeeded);
         Assert.Contains("FORBIDDEN DOWNLOAD", failedInstall.Error?.Message);
-        foreach (var warnings in new[] { scan.Warnings, install.Warnings, failedInstall.Warnings })
+        Assert.Empty(failedInstall.Warnings);
+        foreach (var warnings in new[] { scan.Warnings, install.Warnings })
         {
             Assert.Equal(["unnamed-id", "extra-id"], warnings.Select(warning => warning.ServiceId));
             Assert.Equal("Extra service", warnings[1].ServiceName);
@@ -293,13 +294,183 @@ function New-Object {
         AssertBrokenServiceWarning(result);
     }
 
+    [Theory]
+    [InlineData("powershell.exe", false)]
+    [InlineData("powershell.exe", true)]
+    [InlineData("pwsh.exe", false)]
+    [InlineData("pwsh.exe", true)]
+    public async Task CancellationDuringALaterServiceKeepsTheRowsAlreadyProcessed(string host, bool abortFails)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        using var cancellation = new CancellationTokenSource();
+        var fixture = new InstallFixtureRun($"$hang = 'download:second'; $failAbort = ${abortFails}")
+        {
+            CancelOn = "fixture:download:second",
+            Cancellation = cancellation
+        };
+
+        var result = await fixture.InstallAsync(host);
+
+        Assert.False(result.Succeeded);
+        AssertInstalled(Assert.Single(result.Rows));
+        Assert.Equal(result.Rows, fixture.ProcessedRows);
+        Assert.Equal(["download:first", "install:first", "download:second"], fixture.Calls);
+        // Only a confirmed stop is a cancellation.
+        Assert.Equal(!abortFails, result.IsCancelled);
+        AssertBrokenServiceWarning(result);
+        if (abortFails)
+        {
+            Assert.Contains("state is uncertain", result.Error?.Message);
+            Assert.DoesNotContain("##OWU-ROW##", result.Error?.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("powershell.exe", false)]
+    [InlineData("powershell.exe", true)]
+    [InlineData("pwsh.exe", false)]
+    [InlineData("pwsh.exe", true)]
+    public async Task LateCancellationKeepsTheResultOfAnInstallationThatHasEnded(string host, bool unreadableResult)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        using var cancellation = new CancellationTokenSource();
+        var fixture = new InstallFixtureRun("$awaitCancel = 'second'" + (unreadableResult ? "; $failResult = 'second'" : string.Empty))
+        {
+            CancelOn = "awaiting cancellation",
+            Cancellation = cancellation
+        };
+
+        var result = await fixture.InstallAsync(host);
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.False(result.IsCancelled);
+        Assert.Equal(!unreadableResult, result.Succeeded);
+        Assert.Equal(unreadableResult ? ["first"] : ["first", "second"], result.Rows.Select(row => row.Identity.UpdateId));
+        if (unreadableResult)
+        {
+            Assert.Contains("The installation had already ended", result.Error?.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("powershell.exe")]
+    [InlineData("pwsh.exe")]
+    public async Task CancellationWithoutProcessedRowsIsThrown(string host)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        using var cancellation = new CancellationTokenSource();
+        var fixture = new InstallFixtureRun("$hang = 'download:first'") { CancelOn = "fixture:download:first", Cancellation = cancellation };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.InstallAsync(host));
+
+        Assert.Empty(fixture.ProcessedRows);
+    }
+
+    [Theory]
+    [InlineData("powershell.exe", false)]
+    [InlineData("powershell.exe", true)]
+    [InlineData("pwsh.exe", false)]
+    [InlineData("pwsh.exe", true)]
+    public async Task AdditionalServiceOverTheLimitIsAWarningAndBlocksTheInstallationOnlyWhileItMayBeActive(string host, bool ignoresAbort)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        var setup = "$hang = 'search:broken-id'" + (ignoresAbort ? "; $ignoreAbort = 'search:broken-id'" : string.Empty);
+
+        var scans = new InstallFixtureRun(setup).ScanAsync(host);
+        var installFixture = new InstallFixtureRun(setup);
+        var install = await installFixture.InstallAsync(host);
+        var scan = await scans;
+
+        Assert.True(scan.Succeeded, scan.Error?.Message);
+        Assert.Equal(["first", "second"], scan.Rows.Select(row => row.Identity.UpdateId));
+        Assert.Equal([new(null), new("extra-id")], scan.Rows.Select(row => row.Service!));
+        foreach (var warnings in new[] { scan.Warnings, install.Warnings })
+        {
+            Assert.Equal(new WindowsUpdateServiceWarning("broken-id", "Broken", WindowsUpdateServiceWarningReason.TimedOut), Assert.Single(warnings));
+        }
+
+        Assert.Equal(!ignoresAbort, install.Succeeded);
+        if (ignoresAbort)
+        {
+            Assert.Contains("Installation was not started", install.Error?.Message);
+            Assert.Empty(installFixture.Calls);
+        }
+        else
+        {
+            Assert.Equal(2, install.Rows.Count);
+        }
+    }
+
+    [Theory]
+    [InlineData("powershell.exe")]
+    [InlineData("pwsh.exe")]
+    public async Task CancellationWhileATimedOutSearchMayBeActiveIsUncertain(string host)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        using var cancellation = new CancellationTokenSource();
+        var fixture = new InstallFixtureRun("$hang = 'search:broken-id', 'search:extra-id'; $ignoreAbort = 'search:broken-id'")
+        {
+            CancelOn = "searched:extra-id",
+            Cancellation = cancellation
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.InstallAsync(host));
+
+        Assert.Contains("state is uncertain", error.Message);
+        Assert.Empty(fixture.Calls);
+    }
+
+    [Theory]
+    [InlineData("powershell.exe")]
+    [InlineData("pwsh.exe")]
+    public async Task DefaultServiceHasNoLimitOfItsOwn(string host)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        using var cancellation = new CancellationTokenSource();
+        var fixture = new InstallFixtureRun("$hang = 'search:'") { CancelOn = "searched:", CancelDelay = TimeSpan.FromSeconds(1.5), Cancellation = cancellation };
+
+        // With a limit the script would end with an error long before the cancellation.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.InstallAsync(host));
+    }
+
+    [Theory]
+    [InlineData("powershell.exe")]
+    [InlineData("pwsh.exe")]
+    public async Task InstallSearchesTheOfferingServicesFirstAndStopsWhenAllAreFound(string host)
+    {
+        if (!IsHostAvailable(host)) { return; }
+        const string blocked = "$hang = 'search:broken-id'; $ignoreAbort = 'search:broken-id'";
+        WindowsUpdateIdentity first = new("first", 1), second = new("second", 1);
+
+        var runs = await Task.WhenAll(
+            RunAsync([second], new WindowsUpdateOfferingService("EXTRA-ID")),
+            RunAsync([first], new WindowsUpdateOfferingService(null)),
+            RunAsync([first, second], new WindowsUpdateOfferingService("extra-id"), new WindowsUpdateOfferingService(null)),
+            RunAsync([first], new WindowsUpdateOfferingService("extra-id")),
+            RunAsync([second]));
+
+        Assert.Equal([["extra-id"], [""], ["", "extra-id"], ["extra-id", ""], ["", "broken-id", "extra-id"]], runs.Select(run => run.Searches));
+        Assert.All(runs[..4], run => Assert.True(run.Result.Succeeded, run.Result.Error?.Message));
+        Assert.All(runs[..4], run => Assert.Empty(run.Result.Warnings));
+        Assert.Contains("Installation was not started", runs[4].Result.Error?.Message);
+
+        async Task<(WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> Result, IReadOnlyList<string> Searches)> RunAsync(
+            WindowsUpdateIdentity[] selected, params WindowsUpdateOfferingService[] searchFirst)
+        {
+            var fixture = new InstallFixtureRun(blocked) { Selected = selected };
+            return (await fixture.InstallAsync(host, new WindowsUpdateOptions { SearchFirst = searchFirst }), fixture.Searches);
+        }
+    }
+
     [Fact]
     public async Task InstallScriptLeavesRoomForLargeSelections()
     {
         var runner = new RecordingRunner();
         var updates = Enumerable.Range(1, 35).Select(_ => new WindowsUpdateIdentity(Guid.NewGuid().ToString(), 200)).ToArray();
 
-        await new PowerShellWindowsUpdateService(runner, new AvailableCapabilities()).InstallAsync(updates, new(), CancellationToken.None);
+        var options = new WindowsUpdateOptions { SearchFirst = [new(null), .. Enumerable.Range(1, 3).Select(_ => new WindowsUpdateOfferingService(Guid.NewGuid().ToString()))] };
+
+        await new PowerShellWindowsUpdateService(runner, new AvailableCapabilities()).InstallAsync(updates, options, CancellationToken.None);
 
         // CreateProcess accepts at most 32,767 characters, executable path included.
         Assert.InRange(runner.ArgumentLength, 1, 32_767 - 260);
@@ -319,41 +490,85 @@ function New-Object {
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Any(directory => File.Exists(Path.Combine(directory.Trim('"'), host)));
 
-    // The default service offers 'first', 'extra-id' offers 'second' and 'broken-id' cannot be searched.
     private static async Task<(WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> Result, IReadOnlyList<string> Calls, IReadOnlyList<WingetProgressPhase> Phases)> RunInstallFixtureAsync(
         string host, string setup, WindowsUpdateOptions options)
     {
-        var directory = Directory.CreateTempSubdirectory("OnlyWinget-WUA-test-");
-        var fixturePath = Path.Combine(directory.FullName, "fixture.ps1");
-        try
+        var fixture = new InstallFixtureRun(setup);
+        var result = await fixture.InstallAsync(host, options);
+        return (result, fixture.Calls, fixture.Phases);
+    }
+
+    // The default service offers 'first', 'broken-id' cannot be searched and 'extra-id' offers 'second'.
+    private sealed class InstallFixtureRun(string setup)
+    {
+        public WindowsUpdateIdentity[] Selected { get; init; } = [new("first", 1), new("second", 1)];
+        public CancellationTokenSource? Cancellation { get; init; }
+        public string? CancelOn { get; init; }
+        public TimeSpan CancelDelay { get; init; }
+        public List<WingetProgressPhase> Phases { get; } = [];
+        public List<WindowsUpdateInstallResult> ProcessedRows { get; } = [];
+        public IReadOnlyList<string> Calls { get; private set; } = [];
+        public IReadOnlyList<string> Searches { get; private set; } = [];
+
+        public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> InstallAsync(string host, WindowsUpdateOptions? options = null) =>
+            RunAsync(host, service => service.InstallAsync(Selected, options ?? new(), Cancellation?.Token ?? CancellationToken.None,
+                new InlineProgress<OperationProgress>(progress => Phases.Add(progress.Phase))));
+
+        public Task<WindowsUpdateOperationOutcome<WindowsUpdateItem>> ScanAsync(string host) =>
+            RunAsync(host, service => service.ScanAsync(new(), CancellationToken.None));
+
+        private async Task<T> RunAsync<T>(string host, Func<PowerShellWindowsUpdateService, Task<T>> run)
         {
-            // Loaded from a file: the fixture and the install script together exceed the command line limit.
-            await File.WriteAllTextAsync(fixturePath, setup + "\n" + InstallFixture);
-            var runner = new FixtureRunner($". '{fixturePath.Replace("'", "''", StringComparison.Ordinal)}'", host);
-            var phases = new List<WingetProgressPhase>();
-            var result = await new PowerShellWindowsUpdateService(runner, new AvailableCapabilities()).InstallAsync(
-                [new WindowsUpdateIdentity("first", 1), new WindowsUpdateIdentity("second", 1)], options, CancellationToken.None,
-                new InlineProgress<OperationProgress>(progress => phases.Add(progress.Phase)));
-            const string prefix = "fixture:";
-            var calls = runner.StandardError.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Where(line => line.StartsWith(prefix, StringComparison.Ordinal))
-                .Select(line => line[prefix.Length..]).ToArray();
-            Assert.DoesNotContain(calls, call => call.StartsWith("FORBIDDEN", StringComparison.Ordinal));
-            return (result, calls, phases);
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
+            var directory = Directory.CreateTempSubdirectory("OnlyWinget-WUA-test-");
+            var fixturePath = Path.Combine(directory.FullName, "fixture.ps1");
+            var lines = new List<string>();
+            try
+            {
+                // Loaded from a file: the fixture and the install script together exceed the command line limit.
+                await File.WriteAllTextAsync(fixturePath, setup + "\n" + InstallFixture);
+                var runner = new FixtureRunner($". '{fixturePath.Replace("'", "''", StringComparison.Ordinal)}'", host)
+                {
+                    ErrorLine = line =>
+                    {
+                        lines.Add(line);
+                        if (line == CancelOn) Cancellation!.CancelAfter(CancelDelay);
+                    }
+                };
+                var result = await run(new PowerShellWindowsUpdateService(runner, new AvailableCapabilities(),
+                    new InlineProgress<IReadOnlyList<WindowsUpdateInstallResult>>(ProcessedRows.AddRange))
+                {
+                    AdditionalServiceLimit = TimeSpan.FromSeconds(0.5),
+                    AbortGrace = TimeSpan.FromSeconds(0.5)
+                });
+                Assert.DoesNotContain(lines, line => line.StartsWith("fixture:FORBIDDEN", StringComparison.Ordinal));
+                return result;
+            }
+            finally
+            {
+                Calls = Lines("fixture:");
+                Searches = Lines("searched:");
+                directory.Delete(recursive: true);
+            }
+
+            string[] Lines(string prefix) =>
+                lines.Where(line => line.StartsWith(prefix, StringComparison.Ordinal)).Select(line => line[prefix.Length..]).ToArray();
         }
     }
 
     private const string InstallFixture = """
 function Write-FixtureCall { param($Call) [Console]::Error.WriteLine("fixture:$Call") }
 function New-FixtureJob {
-    param($Callback)
-    $fakeJob = [pscustomobject]@{}
-    $fakeJob | Add-Member ScriptMethod CleanUp { }
-    $Callback.Invoke($fakeJob, $null)
+    param($Callback, $Name)
+    $fakeJob = [pscustomobject]@{ Callback = $Callback; Hung = $hang -contains $Name; Name = $Name; IsCompleted = $false }
+    $fakeJob | Add-Member ScriptMethod RequestAbort {
+        if ($failAbort) { throw 'fixture abort failure' }
+        if ($ignoreAbort -notcontains $this.Name) { $this.Hung = $false; $this.Callback.Invoke($this, $null) }
+    }
+    $fakeJob | Add-Member ScriptMethod CleanUp {
+        # The real CleanUp waits for a job that has not stopped.
+        if ($this.Hung -and -not $failAbort) { Write-FixtureCall 'FORBIDDEN CLEANUP'; throw 'FORBIDDEN CLEANUP' }
+    }
+    if (-not $fakeJob.Hung) { $Callback.Invoke($fakeJob, $null) }
     return $fakeJob
 }
 $fixtureSession = [pscustomobject]@{}
@@ -361,8 +576,9 @@ $fixtureSession | Add-Member ScriptMethod CreateUpdateSearcher {
     $searcher = [pscustomobject]@{ ServerSelection = 0; ServiceID = '' }
     $searcher | Add-Member ScriptMethod BeginSearch {
         param($criteria, $callback, $state)
-        if ($this.ServiceID -eq 'broken-id') { throw 'fixture service failure' }
-        return New-FixtureJob $callback
+        [Console]::Error.WriteLine("searched:$($this.ServiceID)")
+        if ($this.ServiceID -eq 'broken-id' -and $hang -notcontains 'search:broken-id') { throw 'fixture service failure' }
+        return New-FixtureJob $callback "search:$($this.ServiceID)"
     }
     $searcher | Add-Member ScriptMethod EndSearch {
         param($job)
@@ -377,7 +593,7 @@ $fixtureSession | Add-Member ScriptMethod CreateUpdateDownloader {
     $downloader | Add-Member ScriptMethod BeginDownload {
         param($progressCallback, $callback, $state)
         Write-FixtureCall "download:$($this.Updates[0].Identity.UpdateID)"
-        return New-FixtureJob $callback
+        return New-FixtureJob $callback "download:$($this.Updates[0].Identity.UpdateID)"
     }
     $downloader | Add-Member ScriptMethod EndDownload {
         param($job)
@@ -392,11 +608,12 @@ $fixtureSession | Add-Member ScriptMethod CreateUpdateInstaller {
     $installer | Add-Member ScriptMethod BeginInstall {
         param($progressCallback, $callback, $state)
         Write-FixtureCall "install:$($this.Updates[0].Identity.UpdateID)"
-        return New-FixtureJob $callback
+        return New-FixtureJob $callback "install:$($this.Updates[0].Identity.UpdateID)"
     }
     $installer | Add-Member ScriptMethod EndInstall {
         param($job)
         $id = $this.Updates[0].Identity.UpdateID
+        if ($awaitCancel -eq $id) { [Console]::Error.WriteLine('awaiting cancellation'); [void]$cancellationEvent.WaitOne(10000) }
         if ($failEnd -eq $id) { throw 'fixture end failure' }
         $install = [pscustomobject]@{ RebootRequired = $true; Id = $id }
         $install | Add-Member ScriptMethod GetUpdateResult {
@@ -415,7 +632,7 @@ function New-Object {
     switch ($ComObject) {
         '' { return Microsoft.PowerShell.Utility\New-Object -TypeName $TypeName }
         'Microsoft.Update.Session' { return $fixtureSession }
-        'Microsoft.Update.ServiceManager' { return [pscustomobject]@{ Services = @([pscustomobject]@{ ServiceID = 'extra-id'; Name = 'Extra' }, [pscustomobject]@{ ServiceID = 'broken-id'; Name = 'Broken' }) } }
+        'Microsoft.Update.ServiceManager' { return [pscustomobject]@{ Services = @([pscustomobject]@{ ServiceID = 'broken-id'; Name = 'Broken' }, [pscustomobject]@{ ServiceID = 'extra-id'; Name = 'Extra' }) } }
         'Microsoft.Update.UpdateColl' { return ,([Collections.ArrayList]::new()) }
         default { Write-FixtureCall "FORBIDDEN COM $ComObject"; throw "FORBIDDEN COM $ComObject" }
     }
@@ -442,7 +659,7 @@ function New-Object {
 
     private sealed class FixtureRunner(string fixture, string? host = null) : IExternalProcessRunner
     {
-        public string StandardError { get; private set; } = string.Empty;
+        public Action<string>? ErrorLine { get; init; }
 
         public async Task<ExternalProcessResult> RunAsync(string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken,
             IProgress<string>? standardOutputLines = null, TimeSpan? timeout = null, IProgress<string>? standardErrorLines = null)
@@ -450,9 +667,12 @@ function New-Object {
             var script = global::System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(arguments[^1]));
             var fixtureArguments = arguments.ToArray();
             fixtureArguments[^1] = Convert.ToBase64String(global::System.Text.Encoding.Unicode.GetBytes(fixture + "\n" + script));
-            var result = await new ProcessExternalProcessRunner().RunAsync(host ?? command, fixtureArguments, cancellationToken, standardOutputLines, timeout, standardErrorLines);
-            StandardError = result.StandardError;
-            return result;
+            return await new ProcessExternalProcessRunner().RunAsync(host ?? command, fixtureArguments, cancellationToken, standardOutputLines, timeout,
+                new InlineProgress<string>(line =>
+                {
+                    standardErrorLines?.Report(line);
+                    ErrorLine?.Invoke(line);
+                }));
         }
     }
 

@@ -12,4 +12,5 @@ public sealed record WindowsUpdateItem(
     bool RebootRequired,
     WindowsUpdateClassification Classification = WindowsUpdateClassification.Other,
     bool IsHidden = false,
-    bool IsUninstallable = false);
+    bool IsUninstallable = false,
+    WindowsUpdateOfferingService? Service = null);

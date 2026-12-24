@@ -191,6 +191,80 @@ public sealed class OnlyWingetApplicationTests
         Assert.DoesNotContain(app.State.Activity, entry => entry.Title == "Unselected update");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WindowsUpdateInstallStoppedAfterSomeUpdatesKeepsThemAndIsCancelledOnlyWhenConfirmed(bool confirmed)
+    {
+        var installed = new WindowsUpdateIdentity("installed", 1);
+        var pending = new WindowsUpdateIdentity("pending", 1);
+        var service = new StubWindowsUpdateService(
+            [
+                new(installed, "Installed update", null, null, [], [], 0, false, false),
+                new(pending, "Pending update", null, null, [], [], 0, false, false)
+            ],
+            [new(installed, "Installed update", true, true, "2", null)])
+        { InstallError = new WindowsUpdateError("Its state is uncertain."), InstallCancelled = confirmed };
+        var app = CreateApplication(windowsUpdates: service);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.ScanWindowsUpdatesAsync(new(), CancellationToken.None);
+        app.ToggleAllWindowsUpdates();
+
+        var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(confirmed, result.IsCancelled);
+        Assert.Equal(confirmed ? "Operation cancelled." : "Its state is uncertain.", app.State.UserVisibleError);
+        Assert.Equal(installed, Assert.Single(app.State.LastWindowsUpdateResults).Identity);
+        Assert.Contains(app.State.Activity, entry => entry.Title == "Installed update" && entry.Severity == ActivitySeverity.Success);
+        Assert.Contains(app.State.Activity, entry => entry.Title == "Restart required");
+        var rows = PresentationStateMapper.ToWindowsUpdateState(app.State).Updates;
+        Assert.Equal("Operation_Status_Succeeded", rows.Single(row => row.UpdateId == "installed").Status);
+        Assert.Null(rows.Single(row => row.UpdateId == "pending").Status);
+        Assert.True(PresentationStateMapper.ToDashboardState(app.State).RebootRequired);
+    }
+
+    [Fact]
+    public async Task WindowsUpdateActionsSearchTheServicesThatOfferedTheSelectionFirst()
+    {
+        var fromDefault = new WindowsUpdateIdentity("default", 1);
+        var fromExtra = new WindowsUpdateIdentity("extra", 1);
+        var unknown = new WindowsUpdateIdentity("unknown", 1);
+        var update = new WindowsUpdateItem(fromDefault, "Update", null, null, [], [], 0, false, false);
+        var service = new StubWindowsUpdateService(
+            [
+                update with { Service = new(null) },
+                update with { Identity = fromExtra, Service = new("extra-id") },
+                update with { Identity = new("extra-2", 1), Service = new("extra-id") },
+                update with { Identity = unknown }
+            ], []);
+        var management = new StubWindowsUpdateManagementService(WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Success([], string.Empty));
+        var app = CreateApplication(windowsUpdates: service, updateManagement: management);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.ScanWindowsUpdatesAsync(new(), CancellationToken.None);
+
+        await SelectAndInstallAsync(fromExtra, new("extra-2", 1));
+        Assert.Equal([new("extra-id")], service.LastInstallOptions!.SearchFirst);
+        await app.HideSelectedWindowsUpdatesAsync(true, new(), CancellationToken.None);
+        Assert.Equal([new("extra-id")], management.LastHideOptions!.SearchFirst);
+
+        await SelectAndInstallAsync(fromDefault);
+        Assert.Equal([new(null)], service.LastInstallOptions!.SearchFirst);
+
+        await SelectAndInstallAsync(unknown);
+        Assert.Empty(service.LastInstallOptions!.SearchFirst);
+
+        await app.InstallAllWindowsUpdatesAsync(new(), CancellationToken.None);
+        Assert.Equal(new WindowsUpdateOfferingService[] { new(null), new("extra-id") }.ToHashSet(), service.LastInstallOptions!.SearchFirst.ToHashSet());
+
+        async Task SelectAndInstallAsync(params WindowsUpdateIdentity[] selected)
+        {
+            app.SetWindowsUpdatesSelection(app.State.WindowsUpdates.Select(item => item.Identity), false);
+            app.SetWindowsUpdatesSelection(selected, true);
+            await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task WindowsUpdatePartialFailureStillReportsRequiredRestart()
     {
@@ -2815,6 +2889,7 @@ public sealed class OnlyWingetApplicationTests
         public IReadOnlyList<WindowsUpdateIdentity>? LastInstallSelection { get; private set; }
         public WindowsUpdateOptions? LastInstallOptions { get; private set; }
         public WindowsUpdateError? InstallError { get; init; }
+        public bool InstallCancelled { get; init; }
         public IReadOnlyList<WindowsUpdateServiceWarning> ServiceWarnings { get; init; } = [];
 
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateItem>> ScanAsync(
@@ -2832,19 +2907,24 @@ public sealed class OnlyWingetApplicationTests
             LastInstallOptions = options;
             return Task.FromResult(new WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>(
                 InstallError is null, results, string.Empty, InstallError)
-            { Warnings = ServiceWarnings });
+            { Warnings = ServiceWarnings, IsCancelled = InstallCancelled });
         }
     }
 
     private sealed class StubWindowsUpdateManagementService(
         WindowsUpdateOperationOutcome<WindowsUpdateInstallResult> hiddenOutcome) : IWindowsUpdateManagementService
     {
+        public WindowsUpdateOptions? LastHideOptions { get; private set; }
+
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateHistoryEntry>> GetHistoryAsync(int maxEntries, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> SetHiddenAsync(
-            IReadOnlyList<WindowsUpdateIdentity> updates, bool hidden, WindowsUpdateOptions options, CancellationToken cancellationToken) =>
-            Task.FromResult(hiddenOutcome);
+            IReadOnlyList<WindowsUpdateIdentity> updates, bool hidden, WindowsUpdateOptions options, CancellationToken cancellationToken)
+        {
+            LastHideOptions = options;
+            return Task.FromResult(hiddenOutcome);
+        }
 
         public Task<WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>> UninstallAsync(
             IReadOnlyList<WindowsUpdateIdentity> updates, CancellationToken cancellationToken, IProgress<OperationProgress>? progress = null) =>
