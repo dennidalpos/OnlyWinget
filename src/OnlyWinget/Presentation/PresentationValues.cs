@@ -20,22 +20,6 @@ public static class PresentationValues
     public static Visibility NotSelected(object? selectedItem, object item) =>
         Visibility(!ReferenceEquals(selectedItem, item));
 
-    public static Microsoft.UI.Xaml.Media.Brush StatusBrush(bool succeeded, bool isWarning)
-    {
-        var resourceKey = isWarning ? "SystemFillColorCautionBrush" : (succeeded ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
-        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(resourceKey, out var brush))
-        {
-            if (brush is Microsoft.UI.Xaml.Media.Brush b)
-            {
-                return b;
-            }
-        }
-        return new Microsoft.UI.Xaml.Media.SolidColorBrush(isWarning ? Microsoft.UI.Colors.Orange : (succeeded ? Microsoft.UI.Colors.Green : Microsoft.UI.Colors.Red));
-    }
-
-    public static Visibility HasErrorDetails(string? errorDetails) =>
-        string.IsNullOrWhiteSpace(errorDetails) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
-
     public static Microsoft.UI.Xaml.Media.Brush GetSeverityBrush(string resourceKey, Windows.UI.Color fallbackColor)
     {
         if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(resourceKey, out var brush))
@@ -62,14 +46,6 @@ public static class PresentationValues
             : (isBusy ? "SystemFillColorAttentionBrush" : "SystemFillColorSuccessBrush");
         var fallback = hasWarning ? Microsoft.UI.Colors.Orange : (isBusy ? Microsoft.UI.Colors.Blue : Microsoft.UI.Colors.Green);
         return GetSeverityBrush(resourceKey, fallback);
-    }
-
-    public static string FormatFilterPlaceholder(string columnHeaderKey)
-    {
-        return string.Format(
-            System.Globalization.CultureInfo.CurrentCulture,
-            TextResources.Get("Filter_Column_Placeholder"),
-            TextResources.Get(columnHeaderKey));
     }
 
     public static Microsoft.UI.Xaml.Media.Brush SeverityBrush(OnlyWinget.Application.Activity.ActivitySeverity severity) =>

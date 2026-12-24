@@ -21,8 +21,8 @@ public sealed partial class OnlyWingetTable : UserControl
     private Grid? headerGrid;
     private CheckBox? headerSelectAllCheckBox;
     private bool hasAutoFitDone;
-    private readonly OnlyWingetTableFilterEngine filterEngine = new();
-    private ObservableCollection<object> filteredItems => filterEngine.FilteredItems;
+    private readonly PropertyGetterCache getterCache = new();
+    private readonly ObservableCollection<object> displayedItems = [];
 
     public static readonly DependencyProperty ItemsSourceProperty = DependencyProperty.Register(
         nameof(ItemsSource), typeof(IEnumerable), typeof(OnlyWingetTable), new PropertyMetadata(null, OnItemsSourceChanged));
@@ -92,17 +92,11 @@ public sealed partial class OnlyWingetTable : UserControl
     public event EventHandler? ToggleAllRequested;
     public event EventHandler<OnlyWingetTablePasteEventArgs>? PasteRequested;
 
-    public void SetHeaders(params string[] headers)
-    {
-        for (var index = 0; index < Math.Min(headers.Length, Columns.Count); index++) Columns[index].Header = headers[index];
-        Rebuild();
-    }
-
     private static void OnItemsSourceChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
         var table = (OnlyWingetTable)sender;
         table.UpdateCollectionSubscription(args.NewValue as INotifyCollectionChanged);
-        table.ApplyFilters();
+        table.RefreshRows();
         table.hasAutoFitDone = false;
         table.AutoFitColumns();
     }
@@ -122,7 +116,7 @@ public sealed partial class OnlyWingetTable : UserControl
 
     private void OnItemsSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        ApplyFilters();
+        RefreshRows();
         if (e.Action == NotifyCollectionChangedAction.Add || e.Action == NotifyCollectionChangedAction.Reset)
         {
             hasAutoFitDone = false;
@@ -223,7 +217,7 @@ public sealed partial class OnlyWingetTable : UserControl
         Rows.Header = BuildHeader();
         Rows.SelectionMode = IsSelectionEnabled ? ListViewSelectionMode.Multiple : ListViewSelectionMode.None;
         Rows.IsItemClickEnabled = false;
-        ApplyFilters();
+        RefreshRows();
     }
 
     private FrameworkElement BuildHeader()
@@ -532,7 +526,7 @@ public sealed partial class OnlyWingetTable : UserControl
 
             // Build the desired selected set from the source data model.
             var desiredSelected = new HashSet<object>(ReferenceEqualityComparer.Instance);
-            foreach (var item in filteredItems)
+            foreach (var item in displayedItems)
             {
                 var getter = GetCachedGetter(item.GetType(), SelectionBindingPath);
                 if (getter != null && getter(item) is true)
@@ -690,7 +684,7 @@ public sealed partial class OnlyWingetTable : UserControl
             var anchor = lastClickedItem;
             if (anchor == null && Rows.SelectedItems.Count > 0) anchor = Rows.SelectedItems[^1];
 
-            if (TableRangeSelection.Resolve(filteredItems, item, anchor, GetItemKey, IsItemSelected, keepOthers: isCtrlPressed) is { } range)
+            if (TableRangeSelection.Resolve(displayedItems, item, anchor, GetItemKey, IsItemSelected, keepOthers: isCtrlPressed) is { } range)
             {
                 isSyncingSelection = true;
                 try
@@ -761,28 +755,6 @@ public sealed partial class OnlyWingetTable : UserControl
         lastClickedItem = item;
     }
 
-    private void OnColumnFilterChanged(object sender, TextChangedEventArgs args)
-    {
-        if (sender is not TextBox { Tag: string bindingPath } box)
-        {
-            return;
-        }
-
-        filterEngine.SetColumnFilter(bindingPath, box.Text);
-
-        var caretIndex = box.SelectionStart;
-        var selectionLength = box.SelectionLength;
-
-        ApplyFilters();
-
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            box.Focus(FocusState.Programmatic);
-            box.SelectionStart = caretIndex;
-            box.SelectionLength = selectionLength;
-        });
-    }
-
     private object GetItemKey(object item)
     {
         if (item == null) return string.Empty;
@@ -815,14 +787,14 @@ public sealed partial class OnlyWingetTable : UserControl
         return item;
     }
 
-    private void ApplyFilters()
+    private void RefreshRows()
     {
         if (ItemsSource is null)
         {
-            filteredItems.Clear();
-            if (Rows.ItemsSource != filteredItems)
+            displayedItems.Clear();
+            if (Rows.ItemsSource != displayedItems)
             {
-                Rows.ItemsSource = filteredItems;
+                Rows.ItemsSource = displayedItems;
             }
             return;
         }
@@ -830,27 +802,24 @@ public sealed partial class OnlyWingetTable : UserControl
         var desiredItems = new List<object>();
         foreach (var item in ItemsSource)
         {
-            if (item is not null && MatchesFilters(item))
+            if (item is not null)
             {
                 desiredItems.Add(item);
             }
         }
 
-        filteredItems.SynchronizeWith(desiredItems, GetItemKey);
+        displayedItems.SynchronizeWith(desiredItems, GetItemKey);
 
-        if (Rows.ItemsSource != filteredItems)
+        if (Rows.ItemsSource != displayedItems)
         {
-            Rows.ItemsSource = filteredItems;
+            Rows.ItemsSource = displayedItems;
         }
         SyncListViewSelectionWithItems();
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Reflection on UI model item types for table property binding.")]
     private Func<object, object?>? GetCachedGetter(Type type, string propertyName) =>
-        filterEngine.GetCachedGetter(type, propertyName);
-
-    private bool MatchesFilters(object item) =>
-        filterEngine.MatchesFilters(item);
+        getterCache.GetCachedGetter(type, propertyName);
 
     [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Reflection on UI model item types for table property value retrieval.")]
     internal string? GetItemPropertyValue(object item, string propertyName)
@@ -966,18 +935,3 @@ public sealed class TableLayoutHelper : DependencyObject
         };
     }
 }
-
-public sealed class DoubleToGridLengthConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language)
-    {
-        return value is double d ? new GridLength(d) : GridLength.Auto;
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language)
-    {
-        throw new NotSupportedException();
-    }
-}
-
-

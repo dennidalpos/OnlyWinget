@@ -13,10 +13,7 @@ public sealed partial class SourcesViewModel : FeatureViewModel
     private CancellationTokenSource? cancellation;
     private readonly IConfirmationService? confirmationService;
     private IReadOnlyList<SourceRow> allSources = [];
-    private string nameFilter = string.Empty;
-    private string argumentFilter = string.Empty;
-    private string typeFilter = string.Empty;
-    private string statusFilter = string.Empty;
+    private string searchFilter = string.Empty;
 
     [ObservableProperty]
     private bool isRefreshing;
@@ -100,19 +97,7 @@ public sealed partial class SourcesViewModel : FeatureViewModel
 
     public void SetSearchFilter(string search)
     {
-        nameFilter = search.Trim();
-        argumentFilter = string.Empty;
-        typeFilter = string.Empty;
-        statusFilter = string.Empty;
-        ApplyFilters();
-    }
-
-    public void SetListFilters(string name, string argument, string type, string status)
-    {
-        nameFilter = name.Trim();
-        argumentFilter = argument.Trim();
-        typeFilter = type.Trim();
-        statusFilter = status.Trim();
+        searchFilter = search.Trim();
         ApplyFilters();
     }
 
@@ -153,14 +138,11 @@ public sealed partial class SourcesViewModel : FeatureViewModel
     private void ApplyFilters()
     {
         Sources.SynchronizeWith(allSources.Where(source =>
-            (nameFilter.Length == 0 ||
-             source.Name.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase) ||
-             source.Argument.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase) ||
-             source.Type.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase) ||
-             source.Status.Contains(nameFilter, StringComparison.CurrentCultureIgnoreCase)) &&
-            Matches(source.Argument, argumentFilter) &&
-            Matches(source.Type, typeFilter) &&
-            Matches(source.Status, statusFilter)),
+            searchFilter.Length == 0 ||
+            source.Name.Contains(searchFilter, StringComparison.CurrentCultureIgnoreCase) ||
+            source.Argument.Contains(searchFilter, StringComparison.CurrentCultureIgnoreCase) ||
+            source.Type.Contains(searchFilter, StringComparison.CurrentCultureIgnoreCase) ||
+            source.Status.Contains(searchFilter, StringComparison.CurrentCultureIgnoreCase)),
             source => source.Name.ToUpperInvariant(),
             (existing, updated) =>
             {
@@ -171,9 +153,6 @@ public sealed partial class SourcesViewModel : FeatureViewModel
                 existing.IsEnabled = updated.IsEnabled;
             });
     }
-
-    private static bool Matches(string value, string filter) =>
-        filter.Length == 0 || value.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
 
     private static string? ValidateArgument(string value)
     {

@@ -12,7 +12,6 @@
                     <SolidColorBrush x:Key="AreaSourcesBrush" Color="#107C41" />
                     <SolidColorBrush x:Key="AreaActivityBrush" Color="#D83B01" />
                     <SolidColorBrush x:Key="AreaSettingsBrush" Color="#5A5958" />
-                    <x:Double x:Key="TableCellDividerOpacity">0.85</x:Double>
                     <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="#B0B0B0" />
                     <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#A8A8A8" />
                     <SolidColorBrush x:Key="NavigationViewBorderBrush" Color="#A8A8A8" />
@@ -25,7 +24,6 @@
                     <SolidColorBrush x:Key="AreaSourcesBrush" Color="#60CD9B" />
                     <SolidColorBrush x:Key="AreaActivityBrush" Color="#FF8C00" />
                     <SolidColorBrush x:Key="AreaSettingsBrush" Color="#A19F9D" />
-                    <x:Double x:Key="TableCellDividerOpacity">0.55</x:Double>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="AreaHomeBrush" Color="{ThemeResource SystemColorHighlightColor}" />
@@ -34,7 +32,6 @@
                     <SolidColorBrush x:Key="AreaSourcesBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="AreaActivityBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="AreaSettingsBrush" Color="{ThemeResource SystemColorHighlightColor}" />
-                    <x:Double x:Key="TableCellDividerOpacity">1.0</x:Double>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary.MergedDictionaries>

@@ -26,22 +26,11 @@ public static class PresentationStateMapper
         ArgumentNullException.ThrowIfNull(state);
         return new DashboardPresentationState(
             state.Capabilities.IsWingetAvailable,
-            state.Workspace.Presets.Count,
-            state.ActivePreset?.Packages.Count ?? 0,
-            state.SearchResults.Count,
-            state.Updates.Count,
-            state.Sources.Count,
             state.Capabilities.IsWindowsUpdateComAvailable,
-            state.WindowsUpdates.Count,
             state.ActivePreset?.Name,
             state.LastWindowsUpdateResults.Any(result => result.RebootRequired),
             state.BusyState != ApplicationBusyState.Idle,
-            state.UserVisibleError,
-            state.Activity
-                .TakeLast(5)
-                .Reverse()
-                .Select(entry => new ActivityRow(entry.Timestamp, entry.Timestamp.ToLocalTime().ToString("g", global::System.Globalization.CultureInfo.CurrentCulture), entry.Severity, entry.Title, entry.Message, entry.Category))
-                .ToArray());
+            state.UserVisibleError);
     }
 
     public static PresetsPresentationState ToPresetsState(OnlyWingetState state)

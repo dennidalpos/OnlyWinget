@@ -8,13 +8,7 @@ public sealed record SystemCapabilities(
     string? WindowsUpdateUnavailableReason,
     string? WingetVersion = null,
     int? WindowsBuildNumber = null,
-    string? WindowsEdition = null,
-    string? WindowsDisplayVersion = null,
-    string? SystemLanguage = null,
-    bool? IsElevated = null,
-    string? PowerShellType = null,
-    bool? IsPowerShell7Available = null,
-    bool? IsLegacyPowerShellAvailable = null)
+    bool? IsElevated = null)
 {
     public static SystemCapabilities Unknown { get; } = new(null, null, null, null, null, null, null);
 

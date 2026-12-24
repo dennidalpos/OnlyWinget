@@ -15,8 +15,6 @@ public sealed partial class OnlyWingetApplication
     private readonly SelectionState<WindowsUpdateIdentity> historySelection = new();
     private bool restartPending;
 
-    public bool CanManageWindowsUpdates => updateManagement is not null;
-
     public async Task<ApplicationActionResult> LoadWindowsUpdateHistoryAsync(
         CancellationToken callerCancellationToken,
         int maxEntries = DefaultHistoryEntries)

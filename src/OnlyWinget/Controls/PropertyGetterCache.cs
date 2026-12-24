@@ -1,35 +1,14 @@
-using System.Collections;
-using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 
 namespace OnlyWinget.Controls;
 
-internal sealed class OnlyWingetTableFilterEngine
+/// <summary>Compiled property getters for table row models, cached per type and property name.</summary>
+internal sealed class PropertyGetterCache
 {
-    private readonly Dictionary<string, string> columnFilters = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Type, Dictionary<string, PropertyInfo?>> propertyCache = [];
     private readonly Dictionary<Type, Dictionary<string, Func<object, object?>?>> getterCache = [];
-
-    public ObservableCollection<object> FilteredItems { get; } = [];
-
-    public void SetColumnFilter(string bindingPath, string filterText)
-    {
-        if (string.IsNullOrWhiteSpace(filterText))
-        {
-            columnFilters.Remove(bindingPath);
-        }
-        else
-        {
-            columnFilters[bindingPath] = filterText.Trim();
-        }
-    }
-
-    public void ClearColumnFilters()
-    {
-        columnFilters.Clear();
-    }
 
     public Func<object, object?>? GetCachedGetter(
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type,
@@ -85,54 +64,5 @@ internal sealed class OnlyWingetTableFilterEngine
         }
 
         return prop;
-    }
-
-    public void ApplyFilters(IEnumerable? itemsSource)
-    {
-        FilteredItems.Clear();
-        if (itemsSource == null)
-        {
-            return;
-        }
-
-        foreach (var item in itemsSource)
-        {
-            if (item == null)
-            {
-                continue;
-            }
-
-            if (MatchesFilters(item))
-            {
-                FilteredItems.Add(item);
-            }
-        }
-    }
-
-    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Reflection on UI model item types for column filtering.")]
-    public bool MatchesFilters(object item)
-    {
-        if (columnFilters.Count == 0)
-        {
-            return true;
-        }
-
-        var type = item.GetType();
-        foreach (var (bindingPath, filterText) in columnFilters)
-        {
-            var getter = GetCachedGetter(type, bindingPath);
-            if (getter == null)
-            {
-                return false;
-            }
-
-            var val = getter(item)?.ToString();
-            if (val == null || val.IndexOf(filterText, StringComparison.CurrentCultureIgnoreCase) < 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

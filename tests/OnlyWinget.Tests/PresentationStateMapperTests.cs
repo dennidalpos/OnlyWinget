@@ -57,7 +57,6 @@ public sealed class PresentationStateMapperTests
         var dashboard = PresentationStateMapper.ToDashboardState(app.State);
 
         Assert.True(dashboard.IsWingetAvailable);
-        Assert.Equal(1, dashboard.PresetCount);
         Assert.Equal("Workstation", dashboard.ActivePresetName);
         Assert.False(dashboard.IsBusy);
     }
@@ -188,19 +187,5 @@ public sealed class PresentationStateMapperTests
         app.RestoreActivity(snapshot);
         var restoredState = PresentationStateMapper.ToActivityState(app.State);
         Assert.Equal(snapshot.Length, restoredState.Entries.Count);
-    }
-
-    [Fact]
-    public void ToDashboardStateIncludesRecentActivityInReverseOrder()
-    {
-        var app = CreateApp();
-        for (int i = 1; i <= 7; i++)
-        {
-            app.AddPreset($"Preset_{i}");
-        }
-
-        var dashboard = PresentationStateMapper.ToDashboardState(app.State);
-        Assert.Equal(5, dashboard.RecentActivity.Count);
-        Assert.Equal("Preset_7", dashboard.RecentActivity[0].Message);
     }
 }

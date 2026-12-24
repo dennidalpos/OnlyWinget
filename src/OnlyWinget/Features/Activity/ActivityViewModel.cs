@@ -16,10 +16,6 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
     private string query = string.Empty;
     private string severity = "all";
     private string category = "all";
-    private string timeFilter = string.Empty;
-    private string severityFilter = string.Empty;
-    private string titleFilter = string.Empty;
-    private string messageFilter = string.Empty;
 
     [ObservableProperty]
     private FeatureState pageState = FeatureState.Ready;
@@ -32,15 +28,6 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
         query = search.Trim();
         severity = selectedSeverity;
         category = selectedCategory;
-        ApplyFilter();
-    }
-
-    public void SetColumnFilters(string time, string severityValue, string title, string message)
-    {
-        timeFilter = time.Trim();
-        severityFilter = severityValue.Trim();
-        titleFilter = title.Trim();
-        messageFilter = message.Trim();
         ApplyFilter();
     }
 
@@ -83,11 +70,7 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
         var matchingEntries = allEntries.Where(entry =>
             (query.Length == 0 || entry.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) || entry.Message.Contains(query, StringComparison.CurrentCultureIgnoreCase)) &&
             (string.Equals(severity, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(entry.Severity.ToString(), severity, StringComparison.OrdinalIgnoreCase)) &&
-            (string.Equals(category, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(entry.Category.ToString(), category, StringComparison.OrdinalIgnoreCase)) &&
-            Matches(entry.TimestampDisplay, timeFilter) &&
-            Matches(LocalizeSeverity(entry.Severity), severityFilter) &&
-            Matches(entry.Title, titleFilter) &&
-            Matches(entry.Message, messageFilter));
+            (string.Equals(category, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(entry.Category.ToString(), category, StringComparison.OrdinalIgnoreCase)));
         var days = matchingEntries
             .GroupBy(entry => entry.Timestamp.ToLocalTime().Date)
             .OrderByDescending(group => group.Key)
@@ -98,7 +81,4 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
             ? FeatureState.Ready
             : FeatureState.Empty(TextResources.Get(allEntries.Count == 0 ? "Empty_Activity" : "Empty_ActivityFiltered"));
     }
-
-    private static bool Matches(string value, string filter) =>
-        filter.Length == 0 || value.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
 }

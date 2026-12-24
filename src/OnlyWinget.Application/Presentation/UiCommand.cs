@@ -63,5 +63,4 @@ public sealed record UiCommand(
     bool IsVisible = true,
     string? Icon = null,
     string? TooltipResourceKey = null,
-    string? ConfirmationResourceKey = null,
-    string? Shortcut = null);
+    string? ConfirmationResourceKey = null);

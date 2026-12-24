@@ -807,8 +807,6 @@ public sealed class OnlyWingetApplicationTests
         var presentation = PresentationStateMapper.FromApplicationState(app.State);
 
         Assert.True(presentation.Dashboard.IsWingetAvailable);
-        Assert.Equal(1, presentation.Dashboard.PresetCount);
-        Assert.Equal(1, presentation.Dashboard.ActivePresetPackageCount);
         Assert.Equal(2, presentation.Sources.Sources.Count);
         var source = presentation.Sources.Sources.Single(s => s.Name == "winget");
         Assert.Equal("winget", source.Name);

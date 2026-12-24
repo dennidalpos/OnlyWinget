@@ -155,14 +155,6 @@ public sealed partial class OnlyWingetApplication
             .ConfigureAwait(false);
     }
 
-    public PackageResolution? GetPackageMetadata(PackageIdentity package)
-    {
-        lock (stateLock)
-        {
-            return packageMetadata.TryGetValue(package, out var cached) ? cached.Resolution : null;
-        }
-    }
-
     private Dictionary<PackageIdentity, PackageResolution> SnapshotPackageMetadata()
     {
         lock (stateLock)

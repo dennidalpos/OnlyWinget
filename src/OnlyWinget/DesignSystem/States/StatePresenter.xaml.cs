@@ -137,29 +137,6 @@ public sealed partial class StatePresenter : UserControl, INotifyPropertyChanged
         Bindings.Update();
     }
 
-    public void Complete(string message, bool failed = false)
-    {
-        isBatchUpdating = true;
-        try
-        {
-            IsOpen = true;
-            IsLoading = false;
-            Title = string.Empty;
-            Message = message;
-            Details = string.Empty;
-            Progress = failed ? 0 : 100;
-            IsIndeterminate = false;
-            CanCancel = false;
-            Severity = failed ? InfoBarSeverity.Error : InfoBarSeverity.Success;
-            ActionButton.Content = string.Empty;
-        }
-        finally
-        {
-            isBatchUpdating = false;
-        }
-        Bindings.Update();
-    }
-
     public void Hide()
     {
         IsOpen = false;

@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Security.Principal;
 using OnlyWinget.Application.System;
 
@@ -40,27 +38,21 @@ public sealed class SystemCapabilityService(IExternalProcessRunner commandRunner
                 cancellationToken)
             .ConfigureAwait(false);
 
-        var isLegacyPsAvailable = await IsCommandAvailableAsync(
+        var isWindowsPowerShellAvailable = await IsCommandAvailableAsync(
                 "powershell.exe",
                 ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$PSVersionTable.PSVersion.ToString()"],
                 cancellationToken)
             .ConfigureAwait(false);
 
-        var isPowerShellAvailable = isPwshAvailable || isLegacyPsAvailable;
+        var isPowerShellAvailable = isPwshAvailable || isWindowsPowerShellAvailable;
         var preferredPs = isPwshAvailable ? "pwsh.exe" : "powershell.exe";
         PowerShellExecutableProvider.SetPreferredExecutable(preferredPs);
-
-        var psType = isPwshAvailable
-            ? "PowerShell 7 (pwsh)"
-            : isLegacyPsAvailable ? "Windows PowerShell 5.1" : null;
 
         var windowsUpdate = isSupportedOs && isPowerShellAvailable
             ? await CheckWindowsUpdateComAsync(preferredPs, cancellationToken).ConfigureAwait(false)
             : new WindowsUpdateCapability(false, null);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (edition, displayVersion) = ReadWindowsEditionInfo(buildNumber);
-        var systemLanguage = CultureInfo.CurrentUICulture.Name;
         var isElevated = CheckIsElevated();
 
         return new SystemCapabilities(
@@ -71,13 +63,7 @@ public sealed class SystemCapabilityService(IExternalProcessRunner commandRunner
             windowsUpdate.UnavailableReason,
             wingetVersion,
             buildNumber,
-            edition,
-            displayVersion,
-            systemLanguage,
-            isElevated,
-            psType,
-            isPwshAvailable,
-            isLegacyPsAvailable);
+            isElevated);
     }
 
     private async Task<WindowsUpdateCapability> CheckWindowsUpdateComAsync(string psExecutable, CancellationToken cancellationToken)
@@ -126,38 +112,6 @@ public sealed class SystemCapabilityService(IExternalProcessRunner commandRunner
 
     private static Version? GetWindowsVersion() =>
         OperatingSystem.IsWindows() ? Environment.OSVersion.Version : null;
-
-    private static (string? edition, string? displayVersion) ReadWindowsEditionInfo(int? buildNumber)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return (null, null);
-        }
-
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
-            if (key is not null)
-            {
-                var productName = key.GetValue("ProductName")?.ToString();
-                var displayVersion = key.GetValue("DisplayVersion")?.ToString() ?? key.GetValue("ReleaseId")?.ToString();
-                var editionId = key.GetValue("EditionID")?.ToString();
-
-                if (buildNumber is >= 22000 && productName is not null && productName.StartsWith("Windows 10", StringComparison.OrdinalIgnoreCase))
-                {
-                    productName = "Windows 11" + productName["Windows 10".Length..];
-                }
-
-                return (productName ?? editionId, displayVersion);
-            }
-        }
-        catch
-        {
-            // Ignore registry read errors
-        }
-
-        return (RuntimeInformation.OSDescription, null);
-    }
 
     private static bool CheckIsElevated()
     {
