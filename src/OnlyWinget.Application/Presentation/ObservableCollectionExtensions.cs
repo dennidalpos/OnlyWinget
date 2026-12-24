@@ -72,5 +72,11 @@ public static class ObservableCollectionExtensions
                 target[index] = desired[index];
             }
         }
+
+        // Repeated keys pass the removal above even when there are now fewer rows carrying them.
+        while (target.Count > desired.Length)
+        {
+            target.RemoveAt(target.Count - 1);
+        }
     }
 }

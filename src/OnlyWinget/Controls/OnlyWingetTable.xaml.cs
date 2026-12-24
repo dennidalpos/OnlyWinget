@@ -230,7 +230,12 @@ public sealed partial class OnlyWingetTable : UserControl
             headerSelectAllCheckBox = selectAll;
             AutomationProperties.SetAutomationId(selectAll, $"{AutomationProperties.GetAutomationId(this)}SelectAll");
             AutomationProperties.SetName(selectAll, SelectionLabel);
-            selectAll.Click += (_, _) => ToggleAllRequested?.Invoke(this, EventArgs.Empty);
+            selectAll.Click += (_, _) =>
+            {
+                ToggleAllRequested?.Invoke(this, EventArgs.Empty);
+                // A click flips the box on its own: a request that changes nothing would leave it flipped.
+                SynchronizeSelection();
+            };
 
             var checkBoxBorder = new Border
             {
@@ -491,26 +496,12 @@ public sealed partial class OnlyWingetTable : UserControl
 
     private void SynchronizeSelection()
     {
-        if (headerSelectAllCheckBox is not null)
-        {
-            headerSelectAllCheckBox.IsChecked = HeaderSelection;
-            return;
-        }
+        if (headerSelectAllCheckBox is null) return;
 
-        if (Rows.Header is Border { Child: Grid grid })
-        {
-            var firstChild = grid.Children.FirstOrDefault();
-            if (firstChild is CheckBox cb)
-            {
-                headerSelectAllCheckBox = cb;
-                cb.IsChecked = HeaderSelection;
-            }
-            else if (firstChild is Border border && border.Child is CheckBox cbBorder)
-            {
-                headerSelectAllCheckBox = cbBorder;
-                cbBorder.IsChecked = HeaderSelection;
-            }
-        }
+        // Judged on the rows shown: a filtered view must not offer to select rows that are out of sight.
+        var hasSelectableRow = displayedItems.Any(IsItemSelectable);
+        headerSelectAllCheckBox.IsEnabled = hasSelectableRow;
+        headerSelectAllCheckBox.IsChecked = hasSelectableRow ? HeaderSelection : false;
     }
 
     private bool isSyncingSelection = false;
@@ -567,8 +558,10 @@ public sealed partial class OnlyWingetTable : UserControl
     {
         if (isSyncingSelection || !IsSelectionEnabled) return;
 
+        RemoveUnselectable(e.AddedItems);
+
         var addedList = new List<object>();
-        foreach (var item in e.AddedItems)
+        foreach (var item in e.AddedItems.Where(IsItemSelectable))
         {
             var getter = GetCachedGetter(item.GetType(), SelectionBindingPath);
             if (getter != null && getter(item) is not true)
@@ -600,6 +593,26 @@ public sealed partial class OnlyWingetTable : UserControl
                     BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs(removedList, false));
                 }
             });
+        }
+    }
+
+    // The list highlights any row it is told to (click, Shift range, keyboard, Ctrl+A), selectable or not.
+    private void RemoveUnselectable(IEnumerable<object> added)
+    {
+        var unselectable = added.Where(item => !IsItemSelectable(item)).ToArray();
+        if (unselectable.Length == 0) return;
+
+        isSyncingSelection = true;
+        try
+        {
+            foreach (var item in unselectable)
+            {
+                Rows.SelectedItems.Remove(item);
+            }
+        }
+        finally
+        {
+            isSyncingSelection = false;
         }
     }
 
@@ -674,6 +687,12 @@ public sealed partial class OnlyWingetTable : UserControl
     private bool IsItemSelected(object item) =>
         GetCachedGetter(item.GetType(), SelectionBindingPath)?.Invoke(item) is true;
 
+    private bool IsItemSelectable(object item) =>
+        string.IsNullOrEmpty(SelectableBindingPath)
+        || GetCachedGetter(item.GetType(), SelectableBindingPath)?.Invoke(item) is true;
+
+    internal bool IsRowHighlighted(object item) => Rows.SelectedItems.Contains(item);
+
     internal void ToggleItemSelection(object item)
     {
         var isShiftPressed = IsKeyDown(Windows.System.VirtualKey.Shift);
@@ -684,7 +703,7 @@ public sealed partial class OnlyWingetTable : UserControl
             var anchor = lastClickedItem;
             if (anchor == null && Rows.SelectedItems.Count > 0) anchor = Rows.SelectedItems[^1];
 
-            if (TableRangeSelection.Resolve(displayedItems, item, anchor, GetItemKey, IsItemSelected, keepOthers: isCtrlPressed) is { } range)
+            if (TableRangeSelection.Resolve(displayedItems, item, anchor, GetItemKey, IsItemSelected, IsItemSelectable, keepOthers: isCtrlPressed) is { } range)
             {
                 isSyncingSelection = true;
                 try
@@ -718,6 +737,12 @@ public sealed partial class OnlyWingetTable : UserControl
                 lastClickedItem = item;
                 return;
             }
+        }
+
+        if (!IsItemSelectable(item))
+        {
+            lastClickedItem = item;
+            return;
         }
 
         if (Rows.SelectedItems.Contains(item))
@@ -755,37 +780,7 @@ public sealed partial class OnlyWingetTable : UserControl
         lastClickedItem = item;
     }
 
-    private object GetItemKey(object item)
-    {
-        if (item == null) return string.Empty;
-        var type = item.GetType();
-
-        var packageIdGetter = GetCachedGetter(type, "PackageId");
-        if (packageIdGetter != null)
-        {
-            var packageId = packageIdGetter(item)?.ToString() ?? string.Empty;
-            var sourceGetter = GetCachedGetter(type, "Source");
-            var source = sourceGetter?.Invoke(item)?.ToString() ?? string.Empty;
-            return $"{source}|{packageId}";
-        }
-
-        var updateIdGetter = GetCachedGetter(type, "UpdateId");
-        if (updateIdGetter != null)
-        {
-            var updateId = updateIdGetter(item)?.ToString() ?? string.Empty;
-            var revisionGetter = GetCachedGetter(type, "RevisionNumber");
-            var revision = revisionGetter?.Invoke(item)?.ToString() ?? string.Empty;
-            return $"{updateId}|{revision}";
-        }
-
-        var nameGetter = GetCachedGetter(type, "Name");
-        if (nameGetter != null)
-        {
-            return nameGetter(item)?.ToString() ?? string.Empty;
-        }
-
-        return item;
-    }
+    private object GetItemKey(object item) => TableRowKey.Get(item, GetCachedGetter);
 
     private void RefreshRows()
     {
@@ -796,6 +791,7 @@ public sealed partial class OnlyWingetTable : UserControl
             {
                 Rows.ItemsSource = displayedItems;
             }
+            SynchronizeSelection();
             return;
         }
 

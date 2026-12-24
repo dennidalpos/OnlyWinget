@@ -85,6 +85,41 @@ public sealed class ObservableCollectionExtensionsTests
         Assert.Equal("New2", target[1].Title);
     }
 
+    [Theory]
+    [InlineData("e1 e2 X e3", "e2 X e3")]
+    [InlineData("e1 e2 e3 e4", "e3")]
+    [InlineData("e1 X e2 Y", "")]
+    [InlineData("e1", "e2 e3 X e4")]
+    [InlineData("e1 X e2 Y e3", "Y e3 e1 X e2")]
+    [InlineData("e1 X1 e2 X2 e3", "X3 e4")]
+    public void SynchronizeWithEndsWithTheDesiredSequenceWhenKeysRepeat(string current, string expected)
+    {
+        var target = new ObservableCollection<TestRow>(Parse(current));
+
+        target.SynchronizeWith(Parse(expected), row => row.Id);
+
+        Assert.Equal(Parse(expected), target);
+    }
+
+    [Theory]
+    [InlineData("e1 e2 X e3", "e2 X e3")]
+    [InlineData("e1", "e2 e3 X e4")]
+    [InlineData("e1 X e2 Y e3", "Y e3 e1 X e2")]
+    public void SynchronizeWithUpdateActionEndsWithTheDesiredSequenceWhenKeysRepeat(string current, string expected)
+    {
+        var target = new ObservableCollection<MutableRow>(Parse(current).Select(Mutable));
+
+        target.SynchronizeWith(Parse(expected).Select(Mutable), row => row.Id, (existing, incoming) => existing.Title = incoming.Title);
+
+        Assert.Equal(Parse(expected).Select(row => row.Value), target.Select(row => row.Title));
+    }
+
+    // "e2" is a row with key "e" and value "e2".
+    private static TestRow[] Parse(string rows) =>
+        [.. rows.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(row => new TestRow(row[..1], row))];
+
+    private static MutableRow Mutable(TestRow row) => new() { Id = row.Id, Title = row.Value };
+
     [Fact]
     public void SynchronizeWithPerformanceOnLargeCollection()
     {

@@ -1,3 +1,4 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -9,6 +10,8 @@ namespace OnlyWinget.Controls;
 
 public sealed class OnlyWingetTableRow : Grid
 {
+    private const double DragThreshold = 4;
+
     private bool isInitialized;
     private TableLayoutHelper? subscribedLayoutHelper;
     private WeakReference<OnlyWingetTable>? cachedParentTableRef;
@@ -218,18 +221,7 @@ public sealed class OnlyWingetTableRow : Grid
 
             if (col.IsTextSelectable)
             {
-                border.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((sender, args) =>
-                {
-                    var parent = GetParentTable();
-                    if (parent != null && DataContext != null)
-                    {
-                        var pointerPoint = args.GetCurrentPoint(border);
-                        if (pointerPoint.Properties.IsLeftButtonPressed)
-                        {
-                            parent.ToggleItemSelection(DataContext);
-                        }
-                    }
-                }), true);
+                AttachTextCellSelection(border);
             }
 
             Grid.SetColumn(border, colIndex);
@@ -238,6 +230,46 @@ public sealed class OnlyWingetTableRow : Grid
 
         UpdateAutomationProperties();
         UpdateRowWidth();
+    }
+
+    // Selectable text keeps the click from the list, so the cell selects the row itself. It waits for the tap:
+    // on pointer press, dragging to select text would change the row too.
+    private void AttachTextCellSelection(Border cell)
+    {
+        var pressPosition = default(Windows.Foundation.Point);
+        var highlightedOnPress = false;
+
+        cell.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, args) =>
+        {
+            pressPosition = args.GetCurrentPoint(cell).Position;
+            highlightedOnPress = DataContext != null && GetParentTable()?.IsRowHighlighted(DataContext) == true;
+        }), true);
+
+        void Toggle(PointerDeviceType device, Windows.Foundation.Point position)
+        {
+            var parent = GetParentTable();
+            if (parent == null || DataContext == null) return;
+
+            // A mouse drag over the text can still end as a tap.
+            var dragged = device == PointerDeviceType.Mouse
+                && (Math.Abs(position.X - pressPosition.X) > DragThreshold || Math.Abs(position.Y - pressPosition.Y) > DragThreshold);
+            // The list already handled this click if the highlight changed since the press.
+            if (dragged || parent.IsRowHighlighted(DataContext) != highlightedOnPress) return;
+
+            parent.ToggleItemSelection(DataContext);
+        }
+
+        cell.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, args) =>
+        {
+            Toggle(args.PointerDeviceType, args.GetPosition(cell));
+            args.Handled = true;
+        }), true);
+        // The second click of a double-click raises this instead of Tapped.
+        cell.AddHandler(UIElement.DoubleTappedEvent, new DoubleTappedEventHandler((_, args) =>
+        {
+            Toggle(args.PointerDeviceType, args.GetPosition(cell));
+            args.Handled = true;
+        }), true);
     }
 
     private void UpdateRowWidth()

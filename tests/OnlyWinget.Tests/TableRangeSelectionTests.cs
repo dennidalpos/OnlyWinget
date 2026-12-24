@@ -49,6 +49,16 @@ public sealed class TableRangeSelectionTests
     }
 
     [Fact]
+    public void RangeLeavesOutTheRowsThatCannotBeSelected()
+    {
+        var rows = Rows("a", "locked", "c");
+
+        var range = Resolve(rows, clicked: rows[2], anchor: rows[0]);
+
+        Assert.Equal(["a", "c"], Ids(range?.Select));
+    }
+
+    [Fact]
     public void MissingAnchorStartsFromTheFirstRowAndAFilteredOneGivesNoRange()
     {
         var rows = Rows("a", "b", "c");
@@ -65,5 +75,5 @@ public sealed class TableRangeSelectionTests
 
     private static (IReadOnlyList<object> Select, IReadOnlyList<object> Deselect)? Resolve(
         IReadOnlyList<object> rows, object clicked, object? anchor, bool keepOthers = false) =>
-        TableRangeSelection.Resolve(rows, clicked, anchor, row => ((Row)row).Id, row => ((Row)row).IsSelected, keepOthers);
+        TableRangeSelection.Resolve(rows, clicked, anchor, row => ((Row)row).Id, row => ((Row)row).IsSelected, row => ((Row)row).Id != "locked", keepOthers);
 }

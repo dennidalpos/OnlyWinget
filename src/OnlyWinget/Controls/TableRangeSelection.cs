@@ -10,6 +10,7 @@ internal static class TableRangeSelection
         object? anchor,
         Func<object, object> getKey,
         Func<object, bool> isSelected,
+        Func<object, bool> isSelectable,
         bool keepOthers)
     {
         var clickedIndex = FindRow(rows, clicked, getKey);
@@ -18,7 +19,7 @@ internal static class TableRangeSelection
 
         var start = Math.Min(anchorIndex, clickedIndex);
         var end = Math.Max(anchorIndex, clickedIndex);
-        var select = rows.Skip(start).Take(end - start + 1).ToArray();
+        var select = rows.Skip(start).Take(end - start + 1).Where(isSelectable).ToArray();
         var deselect = keepOthers
             ? []
             : rows.Where((row, index) => (index < start || index > end) && isSelected(row)).ToArray();

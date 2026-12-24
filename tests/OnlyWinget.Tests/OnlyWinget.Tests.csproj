@@ -26,6 +26,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\OnlyWinget\TextResources.cs" Link="Presentation\TextResources.cs" />
     <Compile Include="..\..\src\OnlyWinget\Controls\TableRangeSelection.cs" Link="Controls\TableRangeSelection.cs" />
+    <Compile Include="..\..\src\OnlyWinget\Controls\TableRowKey.cs" Link="Controls\TableRowKey.cs" />
     <Compile Include="..\..\src\OnlyWinget\Features\Settings\SettingsViewModel.cs" Link="Features\Settings\SettingsViewModel.cs" />
     <Compile Include="..\..\src\OnlyWinget\Services\AppSettings.cs" Link="Services\AppSettings.cs" />
     <Compile Include="..\..\src\OnlyWinget\Services\IAppSettingsService.cs" Link="Services\IAppSettingsService.cs" />
