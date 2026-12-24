@@ -36,4 +36,5 @@ public sealed record OnlyWingetState(
     IReadOnlyList<WindowsUpdateHistoryEntry>? WindowsUpdateHistory = null,
     IReadOnlyList<WindowsUpdateIdentity>? SelectedHistoryUpdates = null,
     SelectionHeaderState HistorySelectionHeader = default,
-    bool RestartPending = false);
+    bool RestartPending = false,
+    bool RefusedWhileBusy = false);

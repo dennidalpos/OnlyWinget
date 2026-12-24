@@ -11,8 +11,6 @@ namespace OnlyWinget.Features.Packages;
 public sealed partial class SearchViewModel(Action<Action> dispatch, OnlyWingetApplication? workflow = null)
     : FeatureViewModel(dispatch, workflow)
 {
-    private CancellationTokenSource? cancellation;
-
     [ObservableProperty]
     private bool isLoading;
 
@@ -30,24 +28,6 @@ public sealed partial class SearchViewModel(Action<Action> dispatch, OnlyWingetA
     public void Toggle(SearchResultRow row) => Workflow.ToggleSearchResult(new PackageIdentity(row.PackageId, row.Source));
     public void SetSelected(IEnumerable<SearchResultRow> rows, bool isSelected) =>
         Workflow.SetSearchResultsSelection(rows.Select(row => new PackageIdentity(row.PackageId, row.Source)), isSelected);
-    public void Cancel()
-    {
-        try { cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    private async Task RunAsync(Func<CancellationToken, Task> action)
-    {
-        if (cancellation is not null) return;
-        var current = new CancellationTokenSource();
-        cancellation = current;
-        try { await action(current.Token); }
-        finally
-        {
-            if (ReferenceEquals(cancellation, current)) cancellation = null;
-            current.Dispose();
-        }
-    }
-
     public Task SearchAsync(string query) => RunAsync(token => Workflow.SearchAsync(query, token));
     public Task InstallSelectedDirectAsync() =>
         RunAsync(token => Workflow.InstallSelectedSearchResultsDirectAsync(token));

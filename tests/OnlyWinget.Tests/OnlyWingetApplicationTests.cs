@@ -1024,6 +1024,101 @@ public sealed class OnlyWingetApplicationTests
     }
 
     [Fact]
+    public async Task RefusedRequestIsFlaggedWithoutDisturbingTheRunningOperation()
+    {
+        var search = new BlockingPackageSearch();
+        var app = CreateApplication(search: search);
+        app.LocalizeUserText = key => $"localized:{key}";
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        app.ReportRefusedRequest();
+        Assert.False(app.State.RefusedWhileBusy);
+        var running = app.SearchAsync("App", CancellationToken.None);
+        await search.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var before = app.State;
+        var notifications = 0;
+        app.StateChanged += (_, _) => notifications++;
+
+        var asynchronous = await app.RefreshSourcesAsync(CancellationToken.None);
+        var synchronous = app.AddPreset("Dev");
+
+        Assert.Equal("localized:Error_OperationInProgress", asynchronous.Error);
+        Assert.Equal("localized:Error_OperationInProgress", synchronous.Error);
+        Assert.True(app.State.RefusedWhileBusy);
+        Assert.Equal(1, notifications);
+        Assert.Equal(ApplicationBusyState.Searching, app.State.BusyState);
+        Assert.Null(app.State.UserVisibleError);
+        Assert.Equal(before.Activity, app.State.Activity);
+        Assert.Equal(before.OperationProgress, app.State.OperationProgress);
+
+        search.Release.SetResult();
+        Assert.True((await running).Succeeded);
+        Assert.False(app.State.RefusedWhileBusy);
+    }
+
+    [Fact]
+    public async Task PageCancelStopsOperationStartedWithAnotherToken()
+    {
+        var capabilities = new BlockingSystemCapabilityService();
+        var app = CreateApplication(capabilityService: capabilities);
+        var elsewhere = app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await capabilities.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        new PageOperation(app).Cancel();
+        var result = await elsewhere.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.IsCancelled);
+        Assert.Equal(ApplicationBusyState.Idle, app.State.BusyState);
+    }
+
+    [Fact]
+    public async Task PageRunsOneThingAtATimeAndCancelAlsoStopsItsOwnSteps()
+    {
+        var capabilities = new BlockingSystemCapabilityService();
+        var app = CreateApplication(capabilityService: capabilities);
+        var page = new PageOperation(app);
+        var step = new TaskCompletionSource();
+        var own = page.RunAsync(token => step.Task.WaitAsync(token));
+        var secondRan = false;
+        Task Second(CancellationToken token)
+        {
+            secondRan = true;
+            return Task.CompletedTask;
+        }
+
+        // Nothing to report while the application is idle, for example with a file picker open.
+        await page.RunAsync(Second);
+        Assert.False(app.State.RefusedWhileBusy);
+
+        var elsewhere = app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await capabilities.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await page.RunAsync(Second);
+        Assert.False(secondRan);
+        Assert.True(app.State.RefusedWhileBusy);
+
+        page.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => own.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True((await elsewhere.WaitAsync(TimeSpan.FromSeconds(5))).IsCancelled);
+        Assert.False(page.IsRunning);
+    }
+
+    [Fact]
+    public async Task StartupStepsSkippedForAUserOperationShowNoNotice()
+    {
+        var capabilities = new BlockingSystemCapabilityService();
+        var app = CreateApplication(capabilityService: capabilities);
+        var running = app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await capabilities.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await new ApplicationStartupOrchestrator(app).InitializeAsync(CancellationToken.None);
+
+        Assert.False(app.State.RefusedWhileBusy);
+        Assert.Equal(ApplicationBusyState.CheckingCapabilities, app.State.BusyState);
+        capabilities.Complete();
+        await running;
+    }
+
+    [Fact]
     public async Task CancelCurrentOperationStopsOperationRegardlessOfCallersOwnToken()
     {
         // Regression test: CancelCurrentOperation() (the global tracker's Cancel button) must be able

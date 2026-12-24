@@ -11,10 +11,15 @@ public abstract class FeatureViewModel : ObservableObject, IDisposable
     {
         this.dispatch = dispatch;
         Workflow = workflow ?? App.Workflow;
+        Operation = new(Workflow);
     }
 
     internal OnlyWingetApplication Workflow { get; }
     protected Action<Action> Dispatch => dispatch;
+    protected PageOperation Operation { get; }
+
+    public void Cancel() => Operation.Cancel();
+    protected Task RunAsync(Func<CancellationToken, Task> action) => Operation.RunAsync(action);
 
     public void Activate()
     {

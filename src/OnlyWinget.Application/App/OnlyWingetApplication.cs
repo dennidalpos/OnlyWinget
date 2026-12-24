@@ -70,6 +70,7 @@ public sealed partial class OnlyWingetApplication(
     private ClassifiedWingetError? sourceError;
     private string? userVisibleError;
     private OperationProgress? operationProgress;
+    private bool refusedWhileBusy;
     private readonly SemaphoreSlim operationGate = new(1, 1);
     private OnlyWingetState? cachedState;
     private bool isStateDirty = true;
@@ -117,7 +118,8 @@ public sealed partial class OnlyWingetApplication(
                 windowsUpdateHistory.ToArray(),
                 historySelection.Selected.ToArray(),
                 historySelection.HeaderState,
-                restartPending);
+                restartPending,
+                refusedWhileBusy);
 
             isStateDirty = false;
             return cachedState;
@@ -140,6 +142,26 @@ public sealed partial class OnlyWingetApplication(
         }
     }
 
+    /// <summary>
+    /// Flags a request that could not start because an operation is running. The running operation is left untouched;
+    /// the flag is one value, so repeated requests add nothing, and it is cleared when that operation ends.
+    /// </summary>
+    public void ReportRefusedRequest()
+    {
+        lock (stateLock)
+        {
+            if (busyState == ApplicationBusyState.Idle || refusedWhileBusy) return;
+            refusedWhileBusy = true;
+        }
+        NotifyStateChanged();
+    }
+
+    private ApplicationActionResult RefuseBusy()
+    {
+        ReportRefusedRequest();
+        return ApplicationActionResult.Failure(UserText("Error_OperationInProgress", "Another operation is already in progress."));
+    }
+
     private async Task<ApplicationActionResult> RunAsync(
         ApplicationBusyState state,
         CancellationToken cancellationToken,
@@ -160,7 +182,7 @@ public sealed partial class OnlyWingetApplication(
         }
         else if (!operationGate.Wait(0))
         {
-            return ApplicationActionResult.Failure("Another operation is already in progress.");
+            return RefuseBusy();
         }
 
         try
@@ -173,6 +195,7 @@ public sealed partial class OnlyWingetApplication(
                 busyState = state;
                 userVisibleError = null;
                 operationProgress = null;
+                refusedWhileBusy = false;
             });
             NotifyStateChanged();
             Logger?.Invoke(AppLogLevel.Verbose, $"Starting operation {state}...", "RunAsync");
@@ -187,7 +210,7 @@ public sealed partial class OnlyWingetApplication(
             MarkProgressFailed();
             Logger?.Invoke(AppLogLevel.Information, $"Operation {state} was cancelled.", "RunAsync");
             appLogger?.LogInformation("Operation {State} was cancelled.", state);
-            return Fail("Operation cancelled.", state);
+            return Fail("Operation cancelled.", state) with { IsCancelled = true };
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
         {
@@ -211,6 +234,7 @@ public sealed partial class OnlyWingetApplication(
             UpdateState(() =>
             {
                 busyState = ApplicationBusyState.Idle;
+                refusedWhileBusy = false;
                 currentOperationCts?.Dispose();
                 currentOperationCts = null;
             });
@@ -223,7 +247,7 @@ public sealed partial class OnlyWingetApplication(
     {
         if (requiresIdle && !operationGate.Wait(0))
         {
-            return ApplicationActionResult.Failure("Another operation is already in progress.");
+            return RefuseBusy();
         }
         try
         {

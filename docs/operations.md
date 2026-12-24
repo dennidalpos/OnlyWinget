@@ -123,6 +123,8 @@ Preset package identity includes both ID and source, ignoring case. The same ID 
 
 Persistent preset edits and active-preset changes are rejected while another workflow is running. Wait for the operation to finish before editing; the rejected action leaves workspace state unchanged. Search/update rows and their available selections are published together, so snapshots remain coherent during background discovery.
 
+A request refused because another workflow holds the gate leaves its progress, results and error unchanged and sets one busy notice on the global tracker until that workflow ends. Startup steps skip a running user workflow without a notice. Page Cancel buttons stop the running workflow, whichever page started it.
+
 An already requested workspace save waits for the current operation rather than failing with a busy error. Its caller can cancel the wait without cancelling that operation. Once admitted, save uses the same caller/global cancellation as other workflows. Save errors remain visible.
 
 Preset editors retain drafts after failed validation, rejected edits or saving failures. Apply must succeed and persist before navigating, switching preset/mode or closing the window. If the mutation succeeded but saving failed, fields remain visible and locked; Apply retries only saving. An unapplied draft can be discarded. Dirty drafts remain guarded after the flyout is dismissed; unchanged edits do not prompt.

@@ -44,6 +44,7 @@ public sealed partial class OperationTrackerControl : UserControl
     {
         var isBusy = state.BusyState != ApplicationBusyState.Idle;
         var progress = state.OperationProgress;
+        RefusedRequestText.Visibility = state.RefusedWhileBusy ? Visibility.Visible : Visibility.Collapsed;
 
         if (!isBusy && progress == null)
         {

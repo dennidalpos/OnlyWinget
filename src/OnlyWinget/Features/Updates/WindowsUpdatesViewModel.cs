@@ -11,8 +11,6 @@ namespace OnlyWinget.Features.Updates;
 public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, OnlyWingetApplication? workflow = null)
     : FeatureViewModel(dispatch, workflow)
 {
-    private CancellationTokenSource? cancellation;
-
     [ObservableProperty]
     private bool isScanning;
 
@@ -36,18 +34,14 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
     public void Toggle(WindowsUpdateDisplayRow row) => Workflow.ToggleWindowsUpdate(new WindowsUpdateIdentity(row.UpdateId, row.RevisionNumber));
     public void SetSelected(IEnumerable<WindowsUpdateDisplayRow> rows, bool isSelected) =>
         Workflow.SetWindowsUpdatesSelection(rows.Select(row => new WindowsUpdateIdentity(row.UpdateId, row.RevisionNumber)), isSelected);
-    public void Cancel()
-    {
-        try { cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
     public Task ScanAsync(WindowsUpdateOptions options) => RunAsync(token => Workflow.ScanWindowsUpdatesAsync(options, token));
 
     /// <summary>Hides or shows the selected updates, then rescans so the list reflects the change.</summary>
     public Task SetHiddenAsync(bool hidden, WindowsUpdateOptions options) => RunAsync(async token =>
     {
         var result = await Workflow.HideSelectedWindowsUpdatesAsync(hidden, options, token);
-        if (!token.IsCancellationRequested)
+        // Cancel can also come from another page or the tracker, which do not reach this token.
+        if (!result.IsCancelled && !token.IsCancellationRequested)
         {
             await Workflow.ScanWindowsUpdatesAsync(options, token);
         }
@@ -89,19 +83,6 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
                 : FeatureState.Ready;
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(Commands));
-    }
-
-    private async Task RunAsync(Func<CancellationToken, Task> action)
-    {
-        if (cancellation is not null) return;
-        var current = new CancellationTokenSource();
-        cancellation = current;
-        try { await action(current.Token); }
-        finally
-        {
-            if (ReferenceEquals(cancellation, current)) cancellation = null;
-            current.Dispose();
-        }
     }
 
     private static string Empty(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;

@@ -1,6 +1,11 @@
 using OnlyWinget.Application.App;
 using OnlyWinget.Application.Presentation;
+using OnlyWinget.Application.System;
+using OnlyWinget.Application.Winget;
+using OnlyWinget.Application.WindowsUpdate;
+using OnlyWinget.Domain.Operations;
 using OnlyWinget.Domain.Packages;
+using OnlyWinget.Domain.Presets;
 using Xunit;
 
 namespace OnlyWinget.Tests;
@@ -27,6 +32,52 @@ public sealed class PresentationStateMapperTests
             UiCommandId.AddPresetPackage, UiCommandId.EditPresetPackage, UiCommandId.RemovePresetPackages,
             UiCommandId.ImportPreset, UiCommandId.SaveWorkspace, UiCommandId.InstallPreset, UiCommandId.UninstallPreset];
         Assert.All(state.Commands.Where(command => mutations.Contains(command.Id)), command => Assert.False(command.IsEnabled));
+    }
+
+    [Fact]
+    public void OperationCommandsAreEnabledOnlyWhenIdleOnEveryPage()
+    {
+        var package = new PackageIdentity("Git.Git", "winget");
+        var windowsUpdate = new WindowsUpdateIdentity("update-1", 1);
+        var app = CreateApp();
+        app.AddPreset("Dev");
+        var ready = app.State with
+        {
+            ActivePreset = new Preset("Dev", [package]),
+            SelectedPresetPackages = [package],
+            Capabilities = new SystemCapabilities(true, true, true, true, null, IsElevated: true),
+            SelectedSearchPackages = [package],
+            Updates = [new PackageUpdate(package, "Git", "1.0", "2.0")],
+            SelectedUpdates = [package],
+            LastOperationResults =
+            [
+                new OperationExecutionResult(new PackageSelection(package, PackageAction.Upgrade),
+                    new WingetCommandResult(1, string.Empty, string.Empty),
+                    new ClassifiedWingetError(WingetErrorKind.InstallTechnologyMismatch, "Different installer."))
+            ],
+            WindowsUpdates = [new WindowsUpdateItem(windowsUpdate, "Update", null, null, [], [], 0, false, false)],
+            SelectedWindowsUpdates = [windowsUpdate],
+            SelectedHistoryUpdates = [windowsUpdate],
+            Sources = [new WingetSource("winget", "https://example.test", WingetSourceStatus.Available)],
+            RestartPending = true
+        };
+        // Export reads the preset without starting an operation; cancel commands are enabled by the operation itself.
+        UiCommandId[] unguarded = [UiCommandId.ExportPreset, UiCommandId.CancelOperation, UiCommandId.CancelRestart];
+
+        foreach (var busyState in Enum.GetValues<ApplicationBusyState>())
+        {
+            var state = ready with { BusyState = busyState };
+            var commands = PresentationStateMapper.ToPresetsState(state).Commands
+                .Concat(PresentationStateMapper.ToSearchState(state).Commands)
+                .Concat(PresentationStateMapper.ToUpdatesState(state).Commands)
+                .Concat(PresentationStateMapper.ToWindowsUpdateState(state).Commands)
+                .Concat(PresentationStateMapper.ToWindowsUpdateHistoryState(state).Commands)
+                .Concat(PresentationStateMapper.ToSourceState(state).Commands)
+                .Where(command => !unguarded.Contains(command.Id));
+            Assert.All(commands, command => Assert.True(
+                command.IsEnabled == (busyState == ApplicationBusyState.Idle),
+                $"{command.Id} while {busyState}: enabled={command.IsEnabled}"));
+        }
     }
 
     [Fact]

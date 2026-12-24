@@ -10,7 +10,6 @@ namespace OnlyWinget.Features.Sources;
 
 public sealed partial class SourcesViewModel : FeatureViewModel
 {
-    private CancellationTokenSource? cancellation;
     private readonly IConfirmationService? confirmationService;
     private IReadOnlyList<SourceRow> allSources = [];
     private string searchFilter = string.Empty;
@@ -45,24 +44,6 @@ public sealed partial class SourcesViewModel : FeatureViewModel
     public bool CanAdd => Name.IsValid && Argument.IsValid && Name.Value.Trim().Length > 0 && Argument.Value.Trim().Length > 0 && IsEnabled(UiCommandId.AddSource);
 
     public bool IsEnabled(UiCommandId id) => Commands.TryGetValue(id, out var command) && command.IsEnabled;
-    public void Cancel()
-    {
-        try { cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    private async Task RunAsync(Func<CancellationToken, Task> action)
-    {
-        if (cancellation is not null) return;
-        var current = new CancellationTokenSource();
-        cancellation = current;
-        try { await action(current.Token); }
-        finally
-        {
-            if (ReferenceEquals(cancellation, current)) cancellation = null;
-            current.Dispose();
-        }
-    }
-
     public async Task AddAsync()
     {
         Name.Validate();

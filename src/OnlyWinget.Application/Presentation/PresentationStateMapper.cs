@@ -88,7 +88,7 @@ public static class PresentationStateMapper
     {
         ArgumentNullException.ThrowIfNull(state);
         var isLoading = state.BusyState == ApplicationBusyState.Searching;
-        var isExecuting = state.BusyState == ApplicationBusyState.ExecutingOperation;
+        var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var canUseWinget = state.Capabilities.CanUseWinget;
 
         return new SearchPresentationState(
@@ -111,9 +111,9 @@ public static class PresentationStateMapper
                 .ToArray(),
             state.SearchSelectionHeader,
             [
-                new(UiCommandId.SearchPackages, "Command_Search_Execute", canUseWinget && !isLoading && !isExecuting, UiCommandKind.Primary, Icon: "Find"),
-                new(UiCommandId.InstallSearchResults, "Command_Search_InstallSelected", canUseWinget && state.SelectedSearchPackages.Count > 0 && !isLoading && !isExecuting, Icon: "Download"),
-                new(UiCommandId.AddSearchResults, "Command_Search_AddSelected", canUseWinget && state.SelectedSearchPackages.Count > 0 && !isLoading && !isExecuting, Icon: "Add")
+                new(UiCommandId.SearchPackages, "Command_Search_Execute", canUseWinget && isIdle, UiCommandKind.Primary, Icon: "Find"),
+                new(UiCommandId.InstallSearchResults, "Command_Search_InstallSelected", canUseWinget && state.SelectedSearchPackages.Count > 0 && isIdle, Icon: "Download"),
+                new(UiCommandId.AddSearchResults, "Command_Search_AddSelected", canUseWinget && state.SelectedSearchPackages.Count > 0 && isIdle, Icon: "Add")
             ],
             isLoading,
             state.UserVisibleError);
@@ -124,13 +124,14 @@ public static class PresentationStateMapper
         ArgumentNullException.ThrowIfNull(state);
         var isLoading = state.BusyState == ApplicationBusyState.RefreshingUpdates;
         var isExecuting = state.BusyState == ApplicationBusyState.ExecutingOperation;
+        var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var canUseWinget = state.Capabilities.CanUseWinget;
         var operationResults = CreateOperationResultRows(state);
         var operationResultsByPackage = operationResults
             .GroupBy(result => new PackageIdentity(result.PackageId, result.Source))
             .ToDictionary(group => group.Key, group => group.Last());
         var reinstallPackages = OnlyWingetApplication.PackagesNeedingReinstall(state);
-        var canReinstall = canUseWinget && !isLoading && !isExecuting
+        var canReinstall = canUseWinget && isIdle
             && state.SelectedUpdates.Any(reinstallPackages.Contains);
 
         return new UpdatesPresentationState(
@@ -161,9 +162,9 @@ public static class PresentationStateMapper
             state.UpdatesSelectionHeader,
             operationResults,
             [
-                new(UiCommandId.RefreshUpdates, "Command_Updates_Refresh", canUseWinget && !isLoading && !isExecuting, UiCommandKind.Primary, Icon: "Refresh"),
-                new(UiCommandId.ApplyUpdates, "Command_Updates_ApplySelected", canUseWinget && state.SelectedUpdates.Count > 0 && !isLoading && !isExecuting, Icon: "Download"),
-                new(UiCommandId.ApplyAllUpdates, "Command_Updates_InstallAll", canUseWinget && state.Updates.Count > 0 && state.BusyState == ApplicationBusyState.Idle, Icon: "Download", ConfirmationResourceKey: "Dialog_WingetInstallAll_Message"),
+                new(UiCommandId.RefreshUpdates, "Command_Updates_Refresh", canUseWinget && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
+                new(UiCommandId.ApplyUpdates, "Command_Updates_ApplySelected", canUseWinget && state.SelectedUpdates.Count > 0 && isIdle, Icon: "Download"),
+                new(UiCommandId.ApplyAllUpdates, "Command_Updates_InstallAll", canUseWinget && state.Updates.Count > 0 && isIdle, Icon: "Download", ConfirmationResourceKey: "Dialog_WingetInstallAll_Message"),
                 new(UiCommandId.ReinstallUpdates, "Command_Updates_Reinstall", canReinstall, UiCommandKind.Destructive, IsVisible: reinstallPackages.Count > 0, Icon: "Refresh", TooltipResourceKey: "Tooltip_Updates_Reinstall", ConfirmationResourceKey: "Dialog_ReinstallUpdates_Message"),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isExecuting, UiCommandKind.Cancel, Icon: "Cancel")
             ],
@@ -178,6 +179,7 @@ public static class PresentationStateMapper
         var isScanning = state.BusyState == ApplicationBusyState.ScanningWindowsUpdates;
         var isInstalling = state.BusyState is ApplicationBusyState.InstallingWindowsUpdates or ApplicationBusyState.ManagingWindowsUpdates;
         var isBusy = isScanning || isInstalling || state.BusyState == ApplicationBusyState.LoadingWindowsUpdateHistory;
+        var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var canUseWindowsUpdate = state.Capabilities.CanUseWindowsUpdate;
         var resultsByUpdate = state.LastWindowsUpdateResults
             .GroupBy(result => WindowsUpdateFingerprint(result.Identity), StringComparer.Ordinal)
@@ -224,14 +226,14 @@ public static class PresentationStateMapper
                     result.Message))
                 .ToArray(),
             [
-                new(UiCommandId.ScanWindowsUpdates, "Command_WindowsUpdates_Scan", canUseWindowsUpdate && !isBusy, UiCommandKind.Primary, Icon: "Refresh"),
-                new(UiCommandId.InstallWindowsUpdates, "Command_WindowsUpdates_InstallSelected", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && !isBusy, Icon: "Download"),
-                new(UiCommandId.InstallAllWindowsUpdates, "Command_Updates_InstallAll", canUseWindowsUpdate && state.WindowsUpdates.Any(update => !update.IsHidden) && state.BusyState == ApplicationBusyState.Idle, Icon: "Download", ConfirmationResourceKey: "Dialog_WindowsInstallAll_Message"),
-                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && !isBusy, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message"),
+                new(UiCommandId.ScanWindowsUpdates, "Command_WindowsUpdates_Scan", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
+                new(UiCommandId.InstallWindowsUpdates, "Command_WindowsUpdates_InstallSelected", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, Icon: "Download"),
+                new(UiCommandId.InstallAllWindowsUpdates, "Command_Updates_InstallAll", canUseWindowsUpdate && state.WindowsUpdates.Any(update => !update.IsHidden) && isIdle, Icon: "Download", ConfirmationResourceKey: "Dialog_WindowsInstallAll_Message"),
+                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message"),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isBusy, UiCommandKind.Cancel, Icon: "Cancel"),
-                new(UiCommandId.DownloadWindowsUpdates, "Command_WindowsUpdates_DownloadOnly", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && !isBusy, UiCommandKind.Secondary, UiCommandPlacement.Overflow, Icon: "Download"),
-                new(UiCommandId.HideWindowsUpdates, "Command_WindowsUpdates_Hide", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && !isBusy, UiCommandKind.Secondary, UiCommandPlacement.Overflow, ConfirmationResourceKey: "Dialog_HideWindowsUpdates_Message"),
-                new(UiCommandId.ShowWindowsUpdates, "Command_WindowsUpdates_Show", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && !isBusy, UiCommandKind.Secondary, UiCommandPlacement.Overflow),
+                new(UiCommandId.DownloadWindowsUpdates, "Command_WindowsUpdates_DownloadOnly", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, UiCommandKind.Secondary, UiCommandPlacement.Overflow, Icon: "Download"),
+                new(UiCommandId.HideWindowsUpdates, "Command_WindowsUpdates_Hide", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, UiCommandKind.Secondary, UiCommandPlacement.Overflow, ConfirmationResourceKey: "Dialog_HideWindowsUpdates_Message"),
+                new(UiCommandId.ShowWindowsUpdates, "Command_WindowsUpdates_Show", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, UiCommandKind.Secondary, UiCommandPlacement.Overflow),
                 new(UiCommandId.CancelRestart, "Command_WindowsUpdates_CancelRestart", canUseWindowsUpdate && !isBusy, UiCommandKind.Secondary, UiCommandPlacement.Overflow)
             ],
             isScanning,
@@ -245,6 +247,7 @@ public static class PresentationStateMapper
         var isLoading = state.BusyState == ApplicationBusyState.LoadingWindowsUpdateHistory;
         var isManaging = state.BusyState == ApplicationBusyState.ManagingWindowsUpdates;
         var isBusy = isLoading || isManaging;
+        var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var canUseWindowsUpdate = state.Capabilities.CanUseWindowsUpdate;
         var selected = state.SelectedHistoryUpdates ?? [];
         var history = state.WindowsUpdateHistory ?? [];
@@ -270,9 +273,9 @@ public static class PresentationStateMapper
                 .ToArray(),
             state.HistorySelectionHeader,
             [
-                new(UiCommandId.LoadWindowsUpdateHistory, "Command_WindowsUpdates_LoadHistory", canUseWindowsUpdate && !isBusy, UiCommandKind.Primary, Icon: "Refresh"),
-                new(UiCommandId.UninstallWindowsUpdates, "Command_WindowsUpdates_Uninstall", canUseWindowsUpdate && selected.Count > 0 && !isBusy, UiCommandKind.Destructive, ConfirmationResourceKey: "Dialog_UninstallWindowsUpdates_Message", Icon: "Delete"),
-                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && !isBusy, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message"),
+                new(UiCommandId.LoadWindowsUpdateHistory, "Command_WindowsUpdates_LoadHistory", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
+                new(UiCommandId.UninstallWindowsUpdates, "Command_WindowsUpdates_Uninstall", canUseWindowsUpdate && selected.Count > 0 && isIdle, UiCommandKind.Destructive, ConfirmationResourceKey: "Dialog_UninstallWindowsUpdates_Message", Icon: "Delete"),
+                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message"),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isBusy, UiCommandKind.Cancel, Icon: "Cancel")
             ],
             isLoading,
@@ -284,6 +287,7 @@ public static class PresentationStateMapper
     {
         ArgumentNullException.ThrowIfNull(state);
         var isLoading = state.BusyState is ApplicationBusyState.ManagingSources or ApplicationBusyState.CheckingCapabilities;
+        var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var hasSource = state.Sources.Count > 0;
         var canUseWinget = state.Capabilities.CanUseWinget;
         var canConfigureSources = canUseWinget && state.Capabilities.IsElevated == true;
@@ -300,11 +304,11 @@ public static class PresentationStateMapper
                 .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             [
-                new(UiCommandId.RefreshSources, "Command_Sources_Refresh", canUseWinget && !isLoading, UiCommandKind.Primary, Icon: "Refresh"),
-                new(UiCommandId.UpdateSources, "Command_Sources_Update", canUseWinget && !isLoading),
-                new(UiCommandId.AddSource, "Command_Sources_Add", canConfigureSources && !isLoading, Icon: "Add", TooltipResourceKey: administratorHint),
-                new(UiCommandId.RemoveSource, "Command_Sources_Remove", canConfigureSources && hasSource && !isLoading, UiCommandKind.Destructive, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_RemoveSource_Message"),
-                new(UiCommandId.ResetSources, "Command_Sources_Reset", canConfigureSources && !isLoading, UiCommandKind.Destructive, UiCommandPlacement.Overflow, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_ResetSources_Message")
+                new(UiCommandId.RefreshSources, "Command_Sources_Refresh", canUseWinget && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
+                new(UiCommandId.UpdateSources, "Command_Sources_Update", canUseWinget && isIdle),
+                new(UiCommandId.AddSource, "Command_Sources_Add", canConfigureSources && isIdle, Icon: "Add", TooltipResourceKey: administratorHint),
+                new(UiCommandId.RemoveSource, "Command_Sources_Remove", canConfigureSources && hasSource && isIdle, UiCommandKind.Destructive, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_RemoveSource_Message"),
+                new(UiCommandId.ResetSources, "Command_Sources_Reset", canConfigureSources && isIdle, UiCommandKind.Destructive, UiCommandPlacement.Overflow, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_ResetSources_Message")
             ],
             isLoading,
             state.SourceError?.Message ?? state.UserVisibleError ?? (canUseWinget ? null : state.Capabilities.WingetUnavailableMessage));

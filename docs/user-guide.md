@@ -91,6 +91,8 @@ flowchart LR
 
 Cancel requests interruption; it cannot guarantee an active native installer finishes or rolls back. Outcomes distinguish completed packages, an unconfirmed active package and packages never started. Failure/cancellation does not trigger an automatic rescan; a manual scan preserves the batch summary.
 
+While an operation runs, commands that would start another one are disabled on every page. A request that still arrives, for example Enter in the search box, pasting into a preset or a source switch, is not started: the progress bar at the top says that another operation is in progress. A page's **Cancel** stops the running operation, whichever page started it.
+
 ## 4. Windows Update
 
 Under **Updates → Windows Update**, choose software, drivers, Microsoft Update and optional-update settings separately. Software is selected by default. Select software, drivers or both, then scan and inspect the KB, title and metadata before choosing updates. Like Windows Settings, the scan also searches the other update services registered on the PC, for example the Windows Insider service that delivers cumulative updates on Insider builds; see [update services](operations.md#update-services). If one of these additional services fails or does not respond within 2 minutes, the app keeps the other results and shows a warning with the service name in **Activity**; the list can then be incomplete.

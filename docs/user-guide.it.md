@@ -89,6 +89,8 @@ flowchart TD
 
 **Annulla è una richiesta di interruzione.** Non garantisce che l'installer attivo completi o annulli il proprio lavoro. Gli esiti distinguono operazioni già concluse, pacchetto attivo non confermato e pacchetti mai avviati. Un errore o una cancellazione non provoca una nuova scansione automatica; le scansioni manuali conservano il riepilogo del batch.
 
+Durante un'operazione, i comandi che ne avvierebbero un'altra sono disattivati in tutte le pagine. Una richiesta che arriva comunque, per esempio Invio nella casella di ricerca, l'incolla in un preset o l'interruttore di una sorgente, non viene avviata: la barra di avanzamento in alto segnala che è già in corso un'altra operazione. **Annulla** in una pagina interrompe l'operazione in corso, anche se avviata da un'altra pagina.
+
 ## 4. Usare Windows Update
 
 Apri **Aggiornamenti → Windows Update**. Le opzioni software, driver, Microsoft Update e aggiornamenti facoltativi sono separate. Per impostazione iniziale è selezionato il software; driver e facoltativi non sono inclusi. Seleziona almeno software o driver, poi avvia la scansione. Come Impostazioni di Windows, la scansione interroga anche gli altri servizi di aggiornamento registrati sul PC, per esempio il servizio Windows Insider che distribuisce i cumulativi sulle build Insider; vedi [servizi di aggiornamento](operations.md#update-services). Se uno di questi servizi aggiuntivi fallisce o non risponde entro 2 minuti, l'app conserva gli altri risultati e mostra in **Attività** un avviso con il nome del servizio; in questo caso l'elenco può essere incompleto.

@@ -25,7 +25,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
     [ObservableProperty]
     private SelectionHeaderState headerState;
 
-    private CancellationTokenSource? cancellation;
     private readonly IConfirmationService? confirmationService;
     private readonly IFilePickerService? filePickerService;
     private PackageIdentity? editingPackage;
@@ -68,8 +67,12 @@ public sealed partial class PresetsViewModel : FeatureViewModel
 
     public async Task SetActivePresetAsync(string name)
     {
-        if (cancellation is not null || IsApplyingEdit ||
-            string.Equals(name, Workflow.State.ActivePreset?.Name, StringComparison.OrdinalIgnoreCase)) return;
+        if (IsApplyingEdit || string.Equals(name, Workflow.State.ActivePreset?.Name, StringComparison.OrdinalIgnoreCase)) return;
+        if (Operation.IsRunning)
+        {
+            Workflow.ReportRefusedRequest();
+            return;
+        }
         if (Workflow.SetActivePreset(name).Succeeded) await AutoSaveWorkspaceAsync();
     }
     public void ToggleAll() => Workflow.ToggleAllPresetPackages();
@@ -77,11 +80,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
     public void SetSelected(IEnumerable<PresetPackageRow> rows, bool isSelected) =>
         Workflow.SetPresetPackagesInclusion(rows.Select(row => new PackageIdentity(row.PackageId, row.Source)), isSelected);
     public void Select(PresetPackageRow row) => Workflow.SelectPresetPackage(new PackageIdentity(row.PackageId, row.Source));
-    public void Cancel()
-    {
-        try { cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
     public async Task AddPackagesAsync(IEnumerable<PackageIdentity> packages)
     {
         var succeeded = false;
@@ -129,7 +127,12 @@ public sealed partial class PresetsViewModel : FeatureViewModel
 
     public async Task<bool> ExecuteEditAsync(UiCommandId id, string source)
     {
-        if (cancellation is not null || IsApplyingEdit) return false;
+        if (IsApplyingEdit) return false;
+        if (Operation.IsRunning)
+        {
+            Workflow.ReportRefusedRequest();
+            return false;
+        }
         IsApplyingEdit = true;
         try { return await ApplyAndSaveEditAsync(id, source); }
         finally { IsApplyingEdit = false; }
@@ -171,19 +174,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
         confirmationService is not null && App.XamlRoot is { } rootWithService
             ? confirmationService.ConfirmAsync(rootWithService, title, message)
             : (App.XamlRoot is { } root ? App.UiServices.Confirmation.ConfirmAsync(root, title, message) : Task.FromResult(false));
-
-    private async Task RunAsync(Func<CancellationToken, Task> action)
-    {
-        if (cancellation is not null) return;
-        var current = new CancellationTokenSource();
-        cancellation = current;
-        try { await action(current.Token); }
-        finally
-        {
-            if (ReferenceEquals(cancellation, current)) cancellation = null;
-            current.Dispose();
-        }
-    }
 
     private async Task<bool> RunResultAsync(Func<CancellationToken, Task<ApplicationActionResult>> action)
     {

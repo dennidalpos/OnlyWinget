@@ -6,28 +6,31 @@ public sealed class ApplicationStartupOrchestrator(OnlyWingetApplication applica
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        var loaded = await application.LoadWorkspaceAsync(cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!loaded.Succeeded)
+        if (!await RunStepAsync(application.LoadWorkspaceAsync, cancellationToken).ConfigureAwait(false))
         {
             return;
         }
 
-        await application.RefreshCapabilitiesAsync(cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
+        await RunStepAsync(application.RefreshCapabilitiesAsync, cancellationToken).ConfigureAwait(false);
 
         if (!application.State.Capabilities.CanUseWinget)
         {
             return;
         }
 
-        await application.RefreshSourcesAsync(cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
+        await RunStepAsync(application.RefreshSourcesAsync, cancellationToken).ConfigureAwait(false);
+        await RunStepAsync(application.UpdateSourcesAsync, cancellationToken).ConfigureAwait(false);
+        await RunStepAsync(application.RefreshWorkspacePackageMetadataAsync, cancellationToken).ConfigureAwait(false);
+    }
 
-        await application.UpdateSourcesAsync(cancellationToken).ConfigureAwait(false);
+    private async Task<bool> RunStepAsync(
+        Func<CancellationToken, Task<ApplicationActionResult>> step,
+        CancellationToken cancellationToken)
+    {
+        // Startup steps are not user requests: one that finds the user's operation running is skipped without notice.
+        var succeeded = application.State.BusyState == ApplicationBusyState.Idle &&
+            (await step(cancellationToken).ConfigureAwait(false)).Succeeded;
         cancellationToken.ThrowIfCancellationRequested();
-
-        await application.RefreshWorkspacePackageMetadataAsync(cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
+        return succeeded;
     }
 }

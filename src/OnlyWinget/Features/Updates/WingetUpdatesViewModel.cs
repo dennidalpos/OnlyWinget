@@ -12,8 +12,6 @@ namespace OnlyWinget.Features.Updates;
 public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, OnlyWingetApplication? workflow = null)
     : FeatureViewModel(dispatch, workflow)
 {
-    private CancellationTokenSource? cancellation;
-
     [ObservableProperty]
     private bool isLoading;
 
@@ -42,24 +40,6 @@ public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, Only
     public void Toggle(UpdateRow row) => Workflow.ToggleUpdate(new PackageIdentity(row.PackageId, row.Source));
     public void SetSelected(IEnumerable<UpdateRow> rows, bool isSelected) =>
         Workflow.SetUpdatesSelection(rows.Select(row => new PackageIdentity(row.PackageId, row.Source)), isSelected);
-    public void Cancel()
-    {
-        try { cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    private async Task RunAsync(Func<CancellationToken, Task> action)
-    {
-        if (cancellation is not null) return;
-        var current = new CancellationTokenSource();
-        cancellation = current;
-        try { await action(current.Token); }
-        finally
-        {
-            if (ReferenceEquals(cancellation, current)) cancellation = null;
-            current.Dispose();
-        }
-    }
-
     public Task RefreshAsync() => RunAsync(token => Workflow.RefreshUpdatesAsync(token));
     public Task ApplyAsync(bool all = false) => RunAsync(async token =>
     {

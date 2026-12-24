@@ -23,7 +23,6 @@ public sealed record WindowsUpdateHistoryDisplayRow(
 public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatch, OnlyWingetApplication? workflow = null)
     : FeatureViewModel(dispatch, workflow)
 {
-    private CancellationTokenSource? cancellation;
     private IReadOnlyList<WindowsUpdateHistoryRow> allRows = [];
 
     [ObservableProperty]
@@ -57,18 +56,14 @@ public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatc
         Workflow.SetHistoryUpdatesSelection(
             rows.Where(row => row.UpdateId.Length > 0).Select(row => new WindowsUpdateIdentity(row.UpdateId, 0)), isSelected);
 
-    public void Cancel()
-    {
-        try { cancellation?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
     public Task LoadAsync() => RunAsync(token => Workflow.LoadWindowsUpdateHistoryAsync(token));
 
     public Task UninstallAsync() => RunAsync(async token =>
     {
-        await Workflow.UninstallHistoryUpdatesAsync(token);
+        var result = await Workflow.UninstallHistoryUpdatesAsync(token);
         Workflow.RefreshRestartPending();
-        if (!token.IsCancellationRequested)
+        // Cancel can also come from another page or the tracker, which do not reach this token.
+        if (!result.IsCancelled && !token.IsCancellationRequested)
         {
             await Workflow.LoadWindowsUpdateHistoryAsync(token);
         }
@@ -97,19 +92,6 @@ public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatc
                     ? FeatureState.Empty(TextResources.Get("Empty_WindowsUpdateHistory"))
                     : FeatureState.Ready;
         OnPropertyChanged(nameof(Commands));
-    }
-
-    private async Task RunAsync(Func<CancellationToken, Task> action)
-    {
-        if (cancellation is not null) return;
-        var current = new CancellationTokenSource();
-        cancellation = current;
-        try { await action(current.Token); }
-        finally
-        {
-            if (ReferenceEquals(cancellation, current)) cancellation = null;
-            current.Dispose();
-        }
     }
 
     private static WindowsUpdateHistoryDisplayRow ToDisplayRow(WindowsUpdateHistoryRow row)
