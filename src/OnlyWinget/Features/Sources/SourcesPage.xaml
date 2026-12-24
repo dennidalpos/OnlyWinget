@@ -83,12 +83,12 @@
                                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                     <StackPanel Spacing="3" AutomationProperties.Name="{x:Bind Name, Mode=OneTime}">
                                                         <TextBlock Text="{x:Bind Name, Mode=OneTime}" Style="{StaticResource RowPrimaryTextBlockStyle}" />
-                                                        <TextBlock Text="{x:Bind Argument, Mode=OneTime}" Style="{StaticResource RowSecondaryTextBlockStyle}" IsTextSelectionEnabled="True" />
-                                                        <TextBlock Text="{x:Bind Type, Mode=OneTime}" Style="{StaticResource RowSecondaryTextBlockStyle}" />
+                                                        <TextBlock Text="{x:Bind Argument, Mode=OneWay}" Style="{StaticResource RowSecondaryTextBlockStyle}" IsTextSelectionEnabled="True" />
+                                                        <TextBlock Text="{x:Bind Type, Mode=OneWay}" Style="{StaticResource RowSecondaryTextBlockStyle}" />
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                                         <ToggleSwitch AutomationProperties.AutomationId="SourceEnabledToggle" AutomationProperties.Name="{x:Bind Name, Mode=OneTime}" IsOn="{x:Bind IsEnabled, Mode=OneWay}" Toggled="OnSourceEnabledToggled" />
-                                                        <TextBlock Text="{x:Bind Status, Mode=OneTime}" Style="{StaticResource RowSecondaryTextBlockStyle}" />
+                                                        <TextBlock Text="{x:Bind Status, Mode=OneWay}" Style="{StaticResource RowSecondaryTextBlockStyle}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </DataTemplate>

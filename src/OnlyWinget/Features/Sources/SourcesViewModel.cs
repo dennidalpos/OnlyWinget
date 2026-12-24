@@ -73,7 +73,9 @@ public sealed partial class SourcesViewModel : FeatureViewModel
             return;
         }
 
-        await RunAsync(token => Workflow.AddSourceAsync(Name.Value.Trim(), Argument.Value.Trim(), token));
+        var added = false;
+        await RunAsync(async token => added = (await Workflow.AddSourceAsync(Name.Value.Trim(), Argument.Value.Trim(), token)).Succeeded);
+        if (!added) return;
         Name.Clear();
         Argument.Clear();
     }
@@ -114,7 +116,6 @@ public sealed partial class SourcesViewModel : FeatureViewModel
         allSources = state.Sources.Select(source => new SourceRow(
             source.Name,
             source.Argument,
-            source.IsExplicit,
             TextResources.Get(source.Type),
             TextResources.Get($"Source_Status_{source.Status}"),
             source.IsEnabled
@@ -147,7 +148,6 @@ public sealed partial class SourcesViewModel : FeatureViewModel
             (existing, updated) =>
             {
                 existing.Argument = updated.Argument;
-                existing.IsExplicit = updated.IsExplicit;
                 existing.Type = updated.Type;
                 existing.Status = updated.Status;
                 existing.IsEnabled = updated.IsEnabled;
@@ -180,7 +180,7 @@ public sealed partial class SourcesViewModel : FeatureViewModel
             return TextResources.Get("Validation_SourceName");
         }
 
-        return Sources.Any(source => string.Equals(source.Name, value, StringComparison.OrdinalIgnoreCase))
+        return allSources.Any(source => string.Equals(source.Name, value, StringComparison.OrdinalIgnoreCase))
             ? TextResources.Get("Validation_DuplicateSource")
             : null;
     }

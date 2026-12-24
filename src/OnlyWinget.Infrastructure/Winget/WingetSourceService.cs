@@ -105,17 +105,10 @@ public sealed class WingetSourceService(
         }
 
         WingetOutputHelpers.TryGet(row, "Argument", out var argument);
-        WingetOutputHelpers.TryGet(row, "Explicit", out var explicitValue);
 
         return new WingetSource(
             name.Trim(),
             argument.Trim(),
-            IsTrue(explicitValue),
             string.IsNullOrWhiteSpace(argument) ? WingetSourceStatus.Unknown : WingetSourceStatus.Available);
     }
-
-    private static bool IsTrue(string value) =>
-        value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-        value.Equals("si", StringComparison.OrdinalIgnoreCase) ||
-        value.Equals("sì", StringComparison.OrdinalIgnoreCase);
 }

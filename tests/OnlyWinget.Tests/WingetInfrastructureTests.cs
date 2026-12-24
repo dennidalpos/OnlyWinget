@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using Microsoft.Extensions.Caching.Memory;
 using OnlyWinget.Application.Operations;
+using OnlyWinget.Application.Presentation;
 using OnlyWinget.Application.System;
 using OnlyWinget.Application.Winget;
 using OnlyWinget.Application.WindowsUpdate;
@@ -760,6 +761,27 @@ public sealed class WingetInfrastructureTests
         Assert.Equal(expectedSuccess, result.Succeeded);
         Assert.Empty(result.Rows);
         if (!expectedSuccess) Assert.Equal(WingetErrorKind.InvalidOutput, result.Error?.Kind);
+    }
+
+    [Fact]
+    public async Task ExplicitColumnDoesNotDecideWhichSourcesAreUserAdded()
+    {
+        const string output = """
+            Name        Argument                                Explicit
+            ------------------------------------------------------------
+            winget-font https://cdn.winget.microsoft.com/fonts  true
+            custom      https://example.test                    false
+            """;
+        var service = new WingetSourceService(new RecordingWingetCommandRunner(new WingetCommandResult(0, output, string.Empty)),
+            new WingetTableParser(), new WingetErrorClassifier());
+
+        var result = await service.ListSourcesAsync(CancellationToken.None);
+        var rows = result.Rows
+            .Select(source => new SourceRow(source.Name, source.Argument, string.Empty, string.Empty, source.IsEnabled))
+            .ToDictionary(row => row.Name);
+
+        Assert.True(rows["custom"].CanRemove);
+        Assert.False(rows["winget-font"].CanRemove);
     }
 
     [Fact]

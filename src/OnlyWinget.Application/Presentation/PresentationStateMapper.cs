@@ -287,14 +287,14 @@ public static class PresentationStateMapper
         var hasSource = state.Sources.Count > 0;
         var canUseWinget = state.Capabilities.CanUseWinget;
         var canConfigureSources = canUseWinget && state.Capabilities.IsElevated == true;
+        var administratorHint = state.Capabilities.IsElevated == true ? null : "Sources_RequiresAdministrator";
 
         return new SourcePresentationState(
             state.Sources
                 .Select(source => new SourceRow(
                     source.Name,
                     source.Argument,
-                    source.IsExplicit,
-                    source.IsExplicit ? "Source_Type_User" : "Source_Type_Default",
+                    WingetSource.IsDefaultName(source.Name) ? "Source_Type_Default" : "Source_Type_User",
                     source.Status.ToString(),
                     source.IsEnabled))
                 .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
@@ -302,9 +302,9 @@ public static class PresentationStateMapper
             [
                 new(UiCommandId.RefreshSources, "Command_Sources_Refresh", canUseWinget && !isLoading, UiCommandKind.Primary, Icon: "Refresh"),
                 new(UiCommandId.UpdateSources, "Command_Sources_Update", canUseWinget && !isLoading),
-                new(UiCommandId.AddSource, "Command_Sources_Add", canConfigureSources && !isLoading, Icon: "Add", TooltipResourceKey: "Sources_RequiresAdministrator"),
-                new(UiCommandId.RemoveSource, "Command_Sources_Remove", canConfigureSources && hasSource && !isLoading, UiCommandKind.Destructive, TooltipResourceKey: "Sources_RequiresAdministrator", ConfirmationResourceKey: "Dialog_RemoveSource_Message"),
-                new(UiCommandId.ResetSources, "Command_Sources_Reset", canConfigureSources && !isLoading, UiCommandKind.Destructive, UiCommandPlacement.Overflow, TooltipResourceKey: "Sources_RequiresAdministrator", ConfirmationResourceKey: "Dialog_ResetSources_Message")
+                new(UiCommandId.AddSource, "Command_Sources_Add", canConfigureSources && !isLoading, Icon: "Add", TooltipResourceKey: administratorHint),
+                new(UiCommandId.RemoveSource, "Command_Sources_Remove", canConfigureSources && hasSource && !isLoading, UiCommandKind.Destructive, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_RemoveSource_Message"),
+                new(UiCommandId.ResetSources, "Command_Sources_Reset", canConfigureSources && !isLoading, UiCommandKind.Destructive, UiCommandPlacement.Overflow, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_ResetSources_Message")
             ],
             isLoading,
             state.SourceError?.Message ?? state.UserVisibleError ?? (canUseWinget ? null : state.Capabilities.WingetUnavailableMessage));

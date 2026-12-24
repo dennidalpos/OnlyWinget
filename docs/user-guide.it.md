@@ -116,7 +116,7 @@ Il fallback PowerShell serve quando COM non è attivabile: non ripete automatica
 
 ## 5. Gestire le sorgenti
 
-In **Sorgenti**, aggiorna l'elenco per vedere le sorgenti configurate in WinGet. Se l’elenco restituito da WinGet è illeggibile, OnlyWinget mantiene quello precedente e mostra un errore. Abilita o disabilita localmente le sorgenti da usare nelle ricerche. Questa preferenza non rimuove la sorgente da WinGet.
+In **Sorgenti**, aggiorna l'elenco per vedere le sorgenti configurate in WinGet. Se l’elenco restituito da WinGet è illeggibile, OnlyWinget mantiene quello precedente e mostra un errore. Abilita o disabilita localmente le sorgenti da usare nelle ricerche. Questa preferenza non rimuove la sorgente da WinGet. Le sorgenti predefinite `winget`, `msstore` e `winget-font` sono indicate come tali e non si possono rimuovere da questa pagina.
 
 | Azione | Privilegi e risultato |
 | --- | --- |

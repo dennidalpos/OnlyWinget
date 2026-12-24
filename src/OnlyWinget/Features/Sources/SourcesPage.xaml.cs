@@ -55,14 +55,20 @@ public sealed partial class SourcesPage : Page
         AddSourceBtn.IsEnabled = viewModel.CanAdd;
         RefreshSourcesBtn.IsEnabled = viewModel.IsEnabled(UiCommandId.RefreshSources);
         UpdateSourcesBtn.IsEnabled = viewModel.IsEnabled(UiCommandId.UpdateSources);
-        RemoveSourceBtn.IsEnabled = viewModel.IsEnabled(UiCommandId.RemoveSource) && viewModel.SelectedSource?.IsExplicit == true;
+        RemoveSourceBtn.IsEnabled = viewModel.IsEnabled(UiCommandId.RemoveSource) && viewModel.SelectedSource?.CanRemove == true;
         ResetSourcesBtn.IsEnabled = viewModel.IsEnabled(UiCommandId.ResetSources);
-        var privilegeHint = TextResources.Get("Sources_RequiresAdministrator");
-        foreach (var button in new[] { AddSourceBtn, RemoveSourceBtn, ResetSourcesBtn })
-        {
-            ToolTipService.SetToolTip(button, privilegeHint);
-            AutomationProperties.SetHelpText(button, privilegeHint);
-        }
+        DescribeCommand(AddSourceBtn, UiCommandId.AddSource);
+        DescribeCommand(RemoveSourceBtn, UiCommandId.RemoveSource);
+        DescribeCommand(ResetSourcesBtn, UiCommandId.ResetSources);
+    }
+
+    private void DescribeCommand(Button button, UiCommandId id)
+    {
+        if (!viewModel.Commands.TryGetValue(id, out var command)) return;
+        var label = TextResources.Get(command.LabelResourceKey);
+        var hint = command.TooltipResourceKey is { } key ? TextResources.Get(key) : string.Empty;
+        ToolTipService.SetToolTip(button, hint.Length == 0 ? label : $"{label}\n{hint}");
+        AutomationProperties.SetHelpText(button, hint);
     }
 
     private async void OnCommandInvoked(object? sender, UiCommandInvokedEventArgs args)
@@ -84,6 +90,9 @@ public sealed partial class SourcesPage : Page
                 _ = DispatcherQueue.TryEnqueue(async () =>
                 {
                     await viewModel.SetEnabledAsync(row, toggle.IsOn);
+                    // A refused or failed change leaves the row as it was. The container may show another row by now;
+                    // matching its state keeps this handler from starting a second operation.
+                    if (toggle.DataContext is SourceRow current) toggle.IsOn = current.IsEnabled;
                 });
             }
         }

@@ -587,8 +587,8 @@ public sealed class OnlyWingetApplicationTests
             new PackageUpdate(new PackageIdentity("Git.Git", "winget"), "Git", "2.0.0", "2.1.0"));
         updates.FailingSources.Add("msstore");
         var sources = new StubSourceService(
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available),
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available),
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var app = CreateApplication(updates: updates, sources: sources);
 
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
@@ -611,8 +611,8 @@ public sealed class OnlyWingetApplicationTests
         var previousWingetUpdate = new PackageUpdate(wingetPackage, "Git", "1", "2");
         var updates = new StubUpdateLoader(storeUpdate, previousWingetUpdate);
         var sources = new StubSourceService(
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available),
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available),
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var app = CreateApplication(updates: updates, sources: sources);
 
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
@@ -796,7 +796,7 @@ public sealed class OnlyWingetApplicationTests
     public async Task PresentationStateMapsDashboardAndSources()
     {
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available));
+            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available));
         var app = CreateApplication(sources: sources);
 
         app.AddPreset("Default");
@@ -836,8 +836,8 @@ public sealed class OnlyWingetApplicationTests
     {
         var preferences = new MemorySourcePreferenceStore();
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available),
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available));
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available),
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available));
         var search = new StubPackageSearch(new PackageSearchResult(new PackageIdentity("Git.Git", "winget"), "Git", "1", null));
         var app = CreateApplication(search: search, sources: sources, sourcePreferences: preferences);
 
@@ -857,8 +857,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task SearchKeepsSuccessfulResultsWhenAnotherSourceFails()
     {
         var sources = new StubSourceService(
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available),
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available),
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var search = new StubPackageSearch(
             new PackageSearchResult(new PackageIdentity("Git.Git", "winget"), "Git", "2.54.0", null));
         search.FailingSources.Add("msstore");
@@ -877,7 +877,7 @@ public sealed class OnlyWingetApplicationTests
     public async Task StartupSkipsSourcesWhenWingetIsUnavailable()
     {
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var app = CreateApplication(
             capabilities: new SystemCapabilities(true, false, true, true, null),
             sources: sources);
@@ -891,8 +891,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task StartupRefreshesAndUpdatesSources()
     {
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available),
-            new WingetSource("msstore", "https://storeedgefd.dsx.mp.microsoft.com/v9.0", false, WingetSourceStatus.Available));
+            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available),
+            new WingetSource("msstore", "https://storeedgefd.dsx.mp.microsoft.com/v9.0", WingetSourceStatus.Available));
         var app = CreateApplication(sources: sources);
 
         await new ApplicationStartupOrchestrator(app).InitializeAsync(CancellationToken.None);
@@ -940,8 +940,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task PackageWithoutSourceIsRejectedWhenMultipleSourcesResolveIt()
     {
         var sources = new StubSourceService(
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available),
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available),
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var resolver = new StubPackageResolver(
             new PackageResolution(new PackageIdentity("Shared.App", "msstore"), "Shared", "1", null, true, null),
             new PackageResolution(new PackageIdentity("Shared.App", "winget"), "Shared", "1", null, true, null));
@@ -961,7 +961,7 @@ public sealed class OnlyWingetApplicationTests
     public async Task StaleSearchSelectionFromDisabledSourceDoesNotMutatePreset()
     {
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var search = new StubPackageSearch(
             new PackageSearchResult(new PackageIdentity("Git.Git", "winget"), "Git", "2", null));
         var app = CreateApplication(search: search, sources: sources);
@@ -1545,7 +1545,7 @@ public sealed class OnlyWingetApplicationTests
         );
 
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://winget.azureedge.net/cache", false, WingetSourceStatus.Available)
+            new WingetSource("winget", "https://winget.azureedge.net/cache", WingetSourceStatus.Available)
         );
         var app = CreateApplication(capabilities: capabilities, sources: sources);
 
@@ -1572,7 +1572,7 @@ public sealed class OnlyWingetApplicationTests
         );
 
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available)
+            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available)
         );
         var preferences = new SourcePreferences(["winget"], DefaultSourcesConfigured: true);
         var prefStore = new MemorySourcePreferenceStore { State = preferences };
@@ -1605,7 +1605,7 @@ public sealed class OnlyWingetApplicationTests
 
         // winget source has an outdated URL; remove will fail
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://winget.azureedge.net/cache", false, WingetSourceStatus.Available)
+            new WingetSource("winget", "https://winget.azureedge.net/cache", WingetSourceStatus.Available)
         );
         sources.FailingRemoveSources.Add("winget");
 
@@ -1654,8 +1654,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task ValidatePackage_QueriesAllEnabledSourcesInParallel_WhenNoSourceSpecified()
     {
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available),
-            new WingetSource("msstore", "https://storeedgefd.dsx.mp.microsoft.com/v9.0", false, WingetSourceStatus.Available)
+            new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available),
+            new WingetSource("msstore", "https://storeedgefd.dsx.mp.microsoft.com/v9.0", WingetSourceStatus.Available)
         );
         // Provide explicit resolutions for both sources: winget resolves, msstore does not.
         var resolver = new StubPackageResolver(
@@ -1702,8 +1702,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task PresetPackages_AllowSameIdFromDifferentSourcesAndRejectExactDuplicate()
     {
         var app = CreateApplication(sources: new StubSourceService(
-            new WingetSource("winget", "https://example.test/winget", false, WingetSourceStatus.Available),
-            new WingetSource("custom", "https://example.test/custom", false, WingetSourceStatus.Available)));
+            new WingetSource("winget", "https://example.test/winget", WingetSourceStatus.Available),
+            new WingetSource("custom", "https://example.test/custom", WingetSourceStatus.Available)));
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
         await app.RefreshSourcesAsync(CancellationToken.None);
         app.AddPreset("Default");
@@ -1721,8 +1721,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task ReplacePresetPackage_AllowsSourceOnlyEditAndRejectsAnotherExistingIdentity()
     {
         var app = CreateApplication(sources: new StubSourceService(
-            new WingetSource("winget", "https://example.test/winget", false, WingetSourceStatus.Available),
-            new WingetSource("custom", "https://example.test/custom", false, WingetSourceStatus.Available)));
+            new WingetSource("winget", "https://example.test/winget", WingetSourceStatus.Available),
+            new WingetSource("custom", "https://example.test/custom", WingetSourceStatus.Available)));
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
         await app.RefreshSourcesAsync(CancellationToken.None);
         app.AddPreset("Default");
@@ -1740,8 +1740,8 @@ public sealed class OnlyWingetApplicationTests
     public async Task DisabledSourceSurvivesRefreshAndRestart()
     {
         var sources = new StubSourceService(
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available),
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available));
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available),
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available));
         var preferences = new MemorySourcePreferenceStore { State = SourcePreferences.Empty };
         var app = CreateApplication(sources: sources, sourcePreferences: preferences);
         await app.LoadWorkspaceAsync(CancellationToken.None);
@@ -1758,6 +1758,98 @@ public sealed class OnlyWingetApplicationTests
         Assert.True((await restarted.RefreshSourcesAsync(CancellationToken.None)).Succeeded);
         Assert.False(restarted.State.Sources.Single(s => s.Name == "winget").IsEnabled);
         Assert.All(sources.Calls, call => Assert.Equal("list", call));
+    }
+
+    [Theory]
+    [InlineData("winget", true)]
+    [InlineData("MSStore", true)]
+    [InlineData("winget-font", true)]
+    [InlineData("WinGet-Font", true)]
+    [InlineData("custom", false)]
+    [InlineData("winget-internal", false)]
+    public async Task SourceTypeAndRemovalFollowTheSourceName(string name, bool isDefault)
+    {
+        var app = CreateApplication(sources: new StubSourceService(
+            new WingetSource(name, "https://example.test", WingetSourceStatus.Available)));
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+
+        var row = PresentationStateMapper.ToSourceState(app.State).Sources.Single(source => source.Name == name);
+
+        Assert.Equal(isDefault ? "Source_Type_Default" : "Source_Type_User", row.Type);
+        Assert.Equal(!isDefault, row.CanRemove);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SourceCommandsMentionAdministratorOnlyWhenNotElevated(bool isElevated)
+    {
+        var app = CreateApplication(capabilities: new SystemCapabilities(true, true, true, true, null, IsElevated: isElevated));
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+
+        var commands = PresentationStateMapper.ToSourceState(app.State).Commands
+            .Where(command => command.Id is UiCommandId.AddSource or UiCommandId.RemoveSource or UiCommandId.ResetSources)
+            .ToArray();
+
+        Assert.Equal(3, commands.Length);
+        Assert.All(commands, command => Assert.Equal(isElevated ? null : "Sources_RequiresAdministrator", command.TooltipResourceKey));
+    }
+
+    [Fact]
+    public async Task FailedSourceEnableKeepsTheSourceDisabled()
+    {
+        var preferences = new MemorySourcePreferenceStore { State = new SourcePreferences(["winget"], DefaultSourcesConfigured: true) };
+        var app = CreateApplication(sourcePreferences: preferences);
+        await app.LoadWorkspaceAsync(CancellationToken.None);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        preferences.FailSave = true;
+
+        var result = await app.SetSourceEnabledAsync("winget", true, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.False(app.State.Sources.Single().IsEnabled);
+        Assert.Equal(["winget"], preferences.State.DisabledSources);
+    }
+
+    [Fact]
+    public async Task SourceToggleIsRefusedWhileAnotherOperationRuns()
+    {
+        var preferences = new MemorySourcePreferenceStore();
+        var app = CreateApplication(sources: new StubSourceService(
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available),
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available)), sourcePreferences: preferences);
+        await app.LoadWorkspaceAsync(CancellationToken.None);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        preferences.BlockSave = true;
+        var first = app.SetSourceEnabledAsync("winget", false, CancellationToken.None);
+        await preferences.SaveStarted.Task;
+
+        var refused = await app.SetSourceEnabledAsync("msstore", false, CancellationToken.None);
+
+        Assert.False(refused.Succeeded);
+        Assert.True(app.State.Sources.Single(source => source.Name == "msstore").IsEnabled);
+        preferences.SaveRelease.SetResult();
+        Assert.True((await first).Succeeded);
+        Assert.True(app.State.Sources.Single(source => source.Name == "msstore").IsEnabled);
+    }
+
+    [Fact]
+    public async Task FailedSourceAddReturnsFailureAndLeavesSourcesUnchanged()
+    {
+        var sources = new StubSourceService(new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
+        sources.FailingAddSources.Add("custom");
+        var app = CreateApplication(sources: sources);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+
+        var result = await app.AddSourceAsync("custom", "https://example.test", CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Add of 'custom' failed.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(app.State.Sources, source => source.Name == "custom");
     }
 
     [Fact]
@@ -1809,7 +1901,7 @@ public sealed class OnlyWingetApplicationTests
     [Fact]
     public async Task FailedInitialSourceAddPreservesExistingSourceAndAllowsRetry()
     {
-        var sources = new StubSourceService(new WingetSource("winget", "https://custom", false, WingetSourceStatus.Available));
+        var sources = new StubSourceService(new WingetSource("winget", "https://custom", WingetSourceStatus.Available));
         sources.FailingAddSources.Add("msstore");
         var preferences = new MemorySourcePreferenceStore { State = SourcePreferences.Empty };
         var app = CreateApplication(sources: sources, sourcePreferences: preferences);
@@ -2380,8 +2472,8 @@ public sealed class OnlyWingetApplicationTests
     {
         var package = new PackageIdentity("Audit.Store", "msstore");
         var sources = new StubSourceService(
-            new WingetSource("msstore", "https://store", false, WingetSourceStatus.Available),
-            new WingetSource("winget", "https://winget", false, WingetSourceStatus.Available));
+            new WingetSource("msstore", "https://store", WingetSourceStatus.Available),
+            new WingetSource("winget", "https://winget", WingetSourceStatus.Available));
         var loader = new StubUpdateLoader(new PackageUpdate(package, "Store", "1", "2"));
         var app = CreateApplication(updates: loader, sources: sources);
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
@@ -2448,7 +2540,7 @@ public sealed class OnlyWingetApplicationTests
             resolver ?? new StubPackageResolver(),
             updates ?? new StubUpdateLoader(),
             windowsUpdates ?? new StubWindowsUpdateService([], []),
-            sources ?? new StubSourceService(new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available)),
+            sources ?? new StubSourceService(new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available)),
             executor ?? new RecordingOperationExecutor(new OperationExecutionSummary([])),
             timeProvider,
             sourcePreferenceStore: sourcePreferences,
@@ -2708,7 +2800,7 @@ public sealed class OnlyWingetApplicationTests
                     new ClassifiedWingetError(WingetErrorKind.SourceUnavailable, $"Add of '{name}' failed."), string.Empty));
             }
             list.RemoveAll(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
-            list.Add(new WingetSource(name, argument, false, WingetSourceStatus.Available));
+            list.Add(new WingetSource(name, argument, WingetSourceStatus.Available));
             return Task.FromResult(WingetOperationOutcome<WingetSource>.Success(list.ToArray(), string.Empty));
         }
 
@@ -2732,8 +2824,8 @@ public sealed class OnlyWingetApplicationTests
         {
             Calls.Add("reset");
             list.Clear();
-            list.Add(new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", false, WingetSourceStatus.Available));
-            list.Add(new WingetSource("msstore", "https://storeedgefd.dsx.mp.microsoft.com/v9.0", false, WingetSourceStatus.Available));
+            list.Add(new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available));
+            list.Add(new WingetSource("msstore", "https://storeedgefd.dsx.mp.microsoft.com/v9.0", WingetSourceStatus.Available));
             return Task.FromResult(WingetOperationOutcome<WingetSource>.Success(list.ToArray(), string.Empty));
         }
     }

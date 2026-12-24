@@ -116,7 +116,7 @@ The PowerShell fallback is for unavailable COM activation; it does not automatic
 
 ## 5. Sources
 
-Reload the source list to inspect WinGet configuration. If WinGet returns an unreadable source list, OnlyWinget keeps the previous list and shows an error. Local enable/disable preferences affect searches without removing the native source.
+Reload the source list to inspect WinGet configuration. If WinGet returns an unreadable source list, OnlyWinget keeps the previous list and shows an error. Local enable/disable preferences affect searches without removing the native source. The default sources `winget`, `msstore` and `winget-font` are labelled as such and cannot be removed from this page.
 
 | Action | Effect |
 |---|---|

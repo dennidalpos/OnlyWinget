@@ -1,3 +1,4 @@
+using OnlyWinget.Application.Winget;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -8,16 +9,14 @@ public sealed class SourceRow : INotifyPropertyChanged
 {
     private string name;
     private string argument;
-    private bool isExplicit;
     private string type;
     private string status;
     private bool isEnabled;
 
-    public SourceRow(string name, string argument, bool isExplicit, string type, string status, bool isEnabled)
+    public SourceRow(string name, string argument, string type, string status, bool isEnabled)
     {
         this.name = name;
         this.argument = argument;
-        this.isExplicit = isExplicit;
         this.type = type;
         this.status = status;
         this.isEnabled = isEnabled;
@@ -35,11 +34,7 @@ public sealed class SourceRow : INotifyPropertyChanged
         set => SetProperty(ref argument, value);
     }
 
-    public bool IsExplicit
-    {
-        get => isExplicit;
-        set => SetProperty(ref isExplicit, value);
-    }
+    public bool CanRemove => !WingetSource.IsDefaultName(name);
 
     public string Type
     {
@@ -72,11 +67,10 @@ public sealed class SourceRow : INotifyPropertyChanged
         obj is SourceRow other &&
         name == other.name &&
         argument == other.argument &&
-        isExplicit == other.isExplicit &&
         type == other.type &&
         status == other.status &&
         isEnabled == other.isEnabled;
 
     public override int GetHashCode() =>
-        global::System.HashCode.Combine(name, argument, isExplicit, type, status, isEnabled);
+        global::System.HashCode.Combine(name, argument, type, status, isEnabled);
 }
