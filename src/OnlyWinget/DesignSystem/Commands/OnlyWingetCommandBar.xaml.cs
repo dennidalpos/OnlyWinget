@@ -16,6 +16,8 @@ public sealed partial class OnlyWingetCommandBar : UserControl
     public static readonly DependencyProperty ItemsSourceProperty = DependencyProperty.Register(
         nameof(ItemsSource), typeof(IEnumerable), typeof(OnlyWingetCommandBar), new PropertyMetadata(null, OnItemsSourceChanged));
 
+    private UiCommand[] shownCommands = [];
+
     public event EventHandler<UiCommandInvokedEventArgs>? CommandInvoked;
 
     public OnlyWingetCommandBar() => InitializeComponent();
@@ -31,9 +33,14 @@ public sealed partial class OnlyWingetCommandBar : UserControl
 
     public void SetCommands(IEnumerable<UiCommand> commands)
     {
+        var visibleCommands = commands.Where(command => command.IsVisible).ToArray();
+        // Recreating the buttons drops keyboard focus. Labels cannot go stale here: a language change recreates the pages.
+        if (visibleCommands.SequenceEqual(shownCommands)) return;
+        shownCommands = visibleCommands;
+
         Bar.PrimaryCommands.Clear();
         Bar.SecondaryCommands.Clear();
-        foreach (var command in commands.Where(command => command.IsVisible))
+        foreach (var command in visibleCommands)
         {
             var button = new AppBarButton
             {

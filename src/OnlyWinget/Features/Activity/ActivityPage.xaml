@@ -55,7 +55,7 @@
                     <ListView.GroupStyle>
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>
-                                <DataTemplate x:DataType="activity:ActivityDay">
+                                <DataTemplate x:DataType="appPresentation:ActivityDay">
                                     <TextBlock Text="{x:Bind Label}" Margin="0,12,0,8"
                                         Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                                 </DataTemplate>

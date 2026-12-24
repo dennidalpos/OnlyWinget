@@ -7,8 +7,6 @@ using System.Collections.ObjectModel;
 
 namespace OnlyWinget.Features.Activity;
 
-public sealed record ActivityDay(string Label, IReadOnlyList<ActivityRow> Entries);
-
 public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWingetApplication? workflow = null)
     : FeatureViewModel(dispatch, workflow)
 {
@@ -76,7 +74,8 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
             .OrderByDescending(group => group.Key)
             .Select(group => new ActivityDay(group.Key.ToString("D", TextResources.OverrideCulture ?? global::System.Globalization.CultureInfo.CurrentCulture), group.ToArray()))
             .ToArray();
-        Days.ReplaceWith(days);
+        // Replacing equal content would lose the scroll position and the selected text.
+        if (!Days.SequenceEqual(days)) Days.ReplaceWith(days);
         PageState = days.Length != 0
             ? FeatureState.Ready
             : FeatureState.Empty(TextResources.Get(allEntries.Count == 0 ? "Empty_Activity" : "Empty_ActivityFiltered"));
