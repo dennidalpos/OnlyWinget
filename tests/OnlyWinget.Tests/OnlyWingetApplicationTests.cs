@@ -2616,6 +2616,40 @@ public sealed class OnlyWingetApplicationTests
             entry.Message.Contains("previous version was uninstalled", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task ReinstallCancelledWhileWaitingForTheRemovalReportsTheInterruption()
+    {
+        var resolver = ReinstallNameResolver();
+        var app = await CreateReinstallApplicationAsync(resolver);
+        resolver.InstalledPackages["Google.Chrome"] = "158.0";
+        using var cancellation = new CancellationTokenSource();
+        app.Logger = (_, message, _) =>
+        {
+            if (message.Contains("uninstaller is still running", StringComparison.Ordinal)) cancellation.Cancel();
+        };
+
+        var result = await app.ReinstallSelectedUpdatesAsync(cancellation.Token).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.IsCancelled);
+        Assert.Collection(app.State.LastOperationResults,
+            uninstall =>
+            {
+                Assert.Equal(PackageAction.Uninstall, uninstall.Selection.Action);
+                Assert.True(uninstall.Succeeded);
+            },
+            install =>
+            {
+                Assert.Equal(PackageAction.Install, install.Selection.Action);
+                Assert.Equal(WingetErrorKind.Cancelled, install.Error?.Kind);
+                Assert.Equal(0, install.AttemptCount);
+                Assert.False(install.Succeeded);
+            });
+        Assert.Contains(app.State.Activity, entry => entry.Severity == ActivitySeverity.Error &&
+            entry.Title == "Google.Chrome" && entry.Message.Contains("Nothing was reinstalled", StringComparison.Ordinal));
+        Assert.Equal("Operation_Status_Cancelled",
+            Assert.Single(PresentationStateMapper.ToUpdatesState(app.State).Updates).Status);
+    }
+
     private static StubPackageResolver ReinstallNameResolver() => new(
         new PackageResolution(new PackageIdentity("Google.Chrome", "winget"), "Google Chrome", "159.0", "Google LLC", true, null));
 

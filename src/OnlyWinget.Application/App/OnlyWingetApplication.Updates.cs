@@ -182,6 +182,15 @@ public sealed partial class OnlyWingetApplication
                     RecordOperationResults([new(uninstall, new(-1, string.Empty, string.Empty), error, 0)]);
                     continue;
                 }
+                catch (OperationCanceledException)
+                {
+                    // Recorded against the install: it is what was cancelled, and the uninstall result stays as it is.
+                    var error = new ClassifiedWingetError(WingetErrorKind.Cancelled, UserText("Activity_ReinstallRemovalCancelled",
+                        "Cancelled while waiting for the uninstaller, which may still be running. Nothing was reinstalled. Check whether the app is still installed; if it is not, install it again from Packages."));
+                    RecordOperationResults([new(new PackageSelection(target.Package, PackageAction.Install),
+                        new(-1, string.Empty, string.Empty), error, 0)]);
+                    throw;
+                }
 
                 var install = new PackageSelection(target.Package, PackageAction.Install);
                 try
