@@ -116,9 +116,6 @@ function Install-PowerShellModuleIfMissing {
     return $module
 }
 
-# Interactive execution was removed.
-
-
 function Assert-Command {
     param(
         [string]$Name

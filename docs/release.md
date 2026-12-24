@@ -29,7 +29,7 @@ On a clean Windows test host, run the lifecycle test against the candidate insta
 .\scripts\run.ps1 -Task ValidateInstallerLifecycle -Configuration Release -NoRestore -NonInteractive
 ```
 
-The default lifecycle run validates clean install/uninstall only and reports upgrade as not_run. For a real upgrade, use the lifecycle script directly with `-PreviousSetupPath` pointing to a genuine earlier release and optional `-PreviousVersion` to assert its installed version. `-PreviousVersion` alone fails before machine changes; rebuilding the current payload under an older label is no longer supported as upgrade evidence. Reconciliation of removed or renamed installer-owned files still requires an authentic older payload.
+The default lifecycle run validates clean install/uninstall only and reports upgrade as not_run. For a real upgrade, use the lifecycle script directly with `-PreviousSetupPath` pointing to a genuine earlier release and optional `-PreviousVersion` to assert its installed version. `-PreviousVersion` alone fails before machine changes; a rebuild of the current payload under an older label is not upgrade evidence. Reconciliation of removed or renamed installer-owned files still requires an authentic older payload.
 
 Clean install/uninstall checks do not establish successful upgrade reconciliation or real Windows Update download/install qualification. Those checks require their own target environments and evidence.
 
@@ -55,7 +55,7 @@ The release workflow checks out the explicit tag, validates all four project ver
 
 For manual dispatch, supply an existing `vMAJOR.MINOR.PATCH` tag; a dispatch from a branch without an explicit tag fails. The selected dispatch branch cannot substitute its payload for the tag's payload. No release is published if the gate or validation fails.
 
-Distribution is NSIS setup EXE plus self-contained portable ZIP only. The unused `PackageMsix` task, script and package manifest have been retired; no MSIX signing secret is consumed. Build-gate uploads both supported formats and retains TRX/build-report evidence.
+Distribution is NSIS setup EXE plus self-contained portable ZIP only. Build-gate uploads both supported formats and retains TRX/build-report evidence.
 
 The standalone `build-gate` workflow remains available for branch/PR verification. Its two-commit checkout supports the isolated release mismatch regression; release checkout fetches full history and tags.
 
@@ -65,7 +65,7 @@ Local release-contract regression:
 .\scripts\test-release-validation.ps1
 ```
 
-This uses isolated local clones and sentinel assets, accepts lightweight/annotated tags, and rejects wrong checkout refs, versions, expected SHAs, missing/empty assets and remote tag drift. It creates no commits or release and runs in the full gate. AUDIT-12's [hosted negative qualification](tracker-review-2026-10-18.md#continuation--audit-12-hosted-negative-qualification-completed) verifies actual version-mismatch and full-Check failures with the publisher skipped, using unchanged production commands/default failure conditions in a read-only branch fixture. That fixture must not be merged into production. Positive release publication and shipping checks for a future genuine release tag remain unqualified by those negative tests.
+This uses isolated local clones and sentinel assets, accepts lightweight/annotated tags, and rejects wrong checkout refs, versions, expected SHAs, missing/empty assets and remote tag drift. It creates no commits or release and runs in the full gate. It does not qualify real publication from a release tag.
 
 `scripts/test-package-artifacts.ps1` runs the production artifact helpers against isolated sentinels and a minimal real NSIS fixture. It covers compiler/compression/validation/promotion failures, child-process interruption and recovery, corrupt journals/backups, hidden payload files and first publication. The full `Check` gate includes this regression.
 

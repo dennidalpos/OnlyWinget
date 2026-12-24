@@ -6,15 +6,9 @@ Windows 10 uses the native system title bar; Windows 11 uses the custom title ba
 
 WinUI resource overrides must preserve the original value type. In particular, `ControlStrokeColorDefault` is a `Color`, not a `SolidColorBrush`: control border gradients consume it as a color. The resource contract regression checks this override; offline tests and builds do not establish successful theme switching on Windows 10. Qualify Light → Dark → System, restart with Dark saved, and verify page actions and minimize/maximize/close on a Windows 10 host before release.
 
-## Retired URL protocol
-
-`onlywinget://` is not supported: the app does not register or dispatch URL actions, and neither the app nor the installer touches protocol registrations.
-
-Run commands from the repository root in PowerShell 7+.
-
 ## Runner Task Entrypoint
 
-Run tasks via the `run.ps1` script from the repository root:
+Run tasks via the `run.ps1` script from the repository root in PowerShell 7+:
 
 ```powershell
 .\scripts\run.ps1 -Task Setup -NonInteractive
@@ -103,7 +97,7 @@ UI automation against a running app PID:
 
 Import-picker cancellation targets only newly opened windows whose owner chain reaches the tested main window, with its PID verified. It never terminates `PickerHost` or closes unrelated dialogs. If ownership cannot be established, that check fails without closing the window. The full gate includes `scripts/test-ui-dialog-ownership.ps1`, an isolated native-window ownership regression.
 
-The real WinUI import, focus, source-toggle restoration, selection preservation and three resized layouts passed on 2026-10-09, including import cancellation while a separate picker remained open. See [the current validation evidence](tracker-review-2026-10-09.md). These checks do not install packages or Windows updates.
+These checks do not install packages or Windows updates.
 
 ## WinGet input validation
 
@@ -131,11 +125,11 @@ Persistent preset edits and active-preset changes are rejected while another wor
 
 An already requested workspace save waits for the current operation rather than failing with a busy error. Its caller can cancel the wait without cancelling that operation. Once admitted, save uses the same caller/global cancellation as other workflows. Save errors remain visible.
 
-Preset editors retain drafts after failed validation, rejected edits or saving failures. Apply must succeed and persist before navigating, switching preset/mode or closing the window. If the mutation succeeded but saving failed, fields remain visible and locked; Apply retries only saving. An unapplied draft can be discarded. Dirty drafts remain guarded after the flyout is dismissed; unchanged edits do not prompt. Actual WinUI/SQLite qualification is recorded in [the AUDIT-19 closure](tracker-review-2026-10-18.md), using an isolated app-data root and controlled CLI metadata.
+Preset editors retain drafts after failed validation, rejected edits or saving failures. Apply must succeed and persist before navigating, switching preset/mode or closing the window. If the mutation succeeded but saving failed, fields remain visible and locked; Apply retries only saving. An unapplied draft can be discarded. Dirty drafts remain guarded after the flyout is dismissed; unchanged edits do not prompt.
 
 Synchronization follows Microsoft's [lock guidance](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/lock) and [cancellable semaphore wait](https://learn.microsoft.com/en-us/dotnet/api/system.threading.semaphoreslim.waitasync?view=net-10.0).
 
-The preset selector restores the actual active preset after a rejected/cancelled switch. Accepted idle changes trigger workspace autosave. Rejected busy selections retain the active preset and do not save. A failed save keeps the accepted in-memory choice and the visible workspace-save error; retry Save Workspace to persist it. Selector navigation uses the pending-edit guard; its cancelled-switch behavior was verified in the AUDIT-19 UI qualification.
+The preset selector restores the actual active preset after a rejected/cancelled switch. Accepted idle changes trigger workspace autosave. Rejected busy selections retain the active preset and do not save. A failed save keeps the accepted in-memory choice and the visible workspace-save error; retry Save Workspace to persist it. Selector navigation uses the pending-edit guard.
 
 ## Workspace schema and unsupported databases
 
@@ -155,13 +149,13 @@ Diagnostic disk logs roll at 10 MiB and retain at most 14 recognized files (140 
 
 Clear in the log viewer deletes recognized daily and rolled app logs and clears memory only after successful file cleanup. A write or clear failure is shown with its error; original memory entries remain available for copy/export. Activity clear and Undo affect only Activity. Export reports successful writing, picker cancellation or failure separately.
 
-The viewer labels, level badges, filters and action outcomes are localized in English/Italian. Clear opens an inline confirmation inside the existing dialog; cancel leaves logs unchanged. Badges use theme resources and explicit level text; dialogs use the host's actual theme. The [2026-10-09 validation](tracker-review-2026-10-09.md) covers Light/Dark rendering, a High Contrast snapshot, clear cancellation/failure/retry and export success/cancellation. The [AUDIT-22 closure](tracker-review-2026-10-18.md#continuation--audit-22-closed) adds actual clipboard success/locked-clipboard failure/retry, export I/O failure/retry, retained diagnostics and owned-picker shutdown on the current Release build. A native modal picker disables its owner; normal picker cancellation restores the viewer, and a direct WM_CLOSE to the verified main HWND was also qualified to close both app and picker with exit code zero. CancellationToken still governs file I/O, not the native picker operation; these checks do not establish a general token-driven native-picker cancellation contract.
+The viewer labels, level badges, filters and action outcomes are localized in English/Italian. Clear opens an inline confirmation inside the existing dialog; cancel leaves logs unchanged. Badges use theme resources and explicit level text; dialogs use the host's actual theme. A native modal picker disables its owner; cancelling the picker restores the viewer. `CancellationToken` governs file I/O, not the native picker operation.
 
 ## Windows Update metadata
 
 **Install all** uses available results from the current scan and excludes hidden updates. The app asks for confirmation when confirmations are enabled. Use **Hidden updates** and scan to manage hidden entries with **Hide** and **Show**. In **History**, results have a category and eligible entries expose **Uninstall**. **Restart** schedules a restart that can be cancelled from this page.
 
-Native COM and PowerShell fallback use asynchronous search/download/install jobs. The app runs COM in a separate worker. Cancellation and operation deadlines signal a dedicated event so the worker can request native abort and run cleanup before exiting. The parent gives read and visibility operations up to 10 minutes and installation and uninstallation up to 30 minutes, followed by a 30-second cancellation grace. If native abort/cleanup fails, or the worker does not exit within the 30-second cancellation grace, the application reports uncertain operation state; inspect Windows Update before retrying. Cancellation is a request, not proof that an update was rolled back. Both installation paths verify the full ID/revision selection before accepting any EULA, and an unsuccessful search cannot start download/installation. See Microsoft's [asynchronous WUA guidelines](https://learn.microsoft.com/en-us/windows/win32/wua_sdk/guidelines-for-asynchronous-wua-operations) and [RequestAbort contract](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iinstallationjob-requestabort). The [2026-10-18 continuation](tracker-review-2026-10-18.md#continuation--sequential-remaining-work-review-and-remediation) distinguishes controlled worker regressions and actual read-only rejection from unexecuted real download/install qualification. The user subsequently cancelled the test-environment qualification tasks because no Windows test environment is available; see the [recorded decision](tracker-review-2026-10-18.md#decision--windows-test-environment-tasks-cancelled).
+Native COM and PowerShell fallback use asynchronous search/download/install jobs. The app runs COM in a separate worker. Cancellation and operation deadlines signal a dedicated event so the worker can request native abort and run cleanup before exiting. The parent gives read and visibility operations up to 10 minutes and installation and uninstallation up to 30 minutes, followed by a 30-second cancellation grace. If native abort/cleanup fails, or the worker does not exit within the 30-second cancellation grace, the application reports uncertain operation state; inspect Windows Update before retrying. Cancellation is a request, not proof that an update was rolled back. Both installation paths verify the full ID/revision selection before accepting any EULA, and an unsuccessful search cannot start download/installation. See Microsoft's [asynchronous WUA guidelines](https://learn.microsoft.com/en-us/windows/win32/wua_sdk/guidelines-for-asynchronous-wua-operations) and [RequestAbort contract](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iinstallationjob-requestabort). Controlled worker regressions cover these paths; real download and installation are not qualified because no Windows test environment is available.
 
 Windows Update rows show the update's MSRC severity when available and the actual current `RebootRequired` state. Potential reboot behavior during a future installation is not reported as an already required restart. KB article IDs are displayed with one KB prefix for both native COM and PowerShell results. See Microsoft's [severity](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate-get_msrcseverity) and [reboot-state](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-iupdate2-get_rebootrequired) contracts.
 
@@ -185,7 +179,7 @@ The WinGet upgrade scan distinguishes an empty result from a missing or unreadab
 
 Cancellation keeps completed successes/failures, records the active package as unconfirmed and marks packages that never started with zero attempts. During preflight validation, already installed packages and validation failures are recorded immediately. For Install, when the exact ID is not installed, `winget list --name <manifest name> --exact` (all sources) also counts as installed, so a product installed under another ID (Google Chrome as an ARP or `.EXE` entry while the list asks for `Google.Chrome`) is skipped instead of failing to reinstall; a failed name probe keeps the ID-based answer. Upgrade uses only the exact ID. Cancelled rows have EN/IT status labels. Cancellation during retry waiting preserves the last command's output and error without starting another attempt. Cancellation does not undo a package change already completed; check installed status before explicitly retrying an unconfirmed package.
 
-The executor continues to throw a cancellation exception: `OperationExecutionCanceledException` inherits `OperationCanceledException`, preserves its token, and exposes `Summary.Results`. Consumers should retain the summary before handling cancellation. The disconnected retry API has been retired. Users can explicitly select pending failed/cancelled packages and apply the existing update or preset operation; diagnostic results survive rescans. See [Microsoft cooperative cancellation](https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads) and [Task cancellation](https://learn.microsoft.com/en-us/dotnet/standard/parallel-programming/task-cancellation).
+The executor continues to throw a cancellation exception: `OperationExecutionCanceledException` inherits `OperationCanceledException`, preserves its token, and exposes `Summary.Results`. Consumers should retain the summary before handling cancellation. Users can explicitly select pending failed/cancelled packages and apply the existing update or preset operation; diagnostic results survive rescans. See [Microsoft cooperative cancellation](https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads) and [Task cancellation](https://learn.microsoft.com/en-us/dotnet/standard/parallel-programming/task-cancellation).
 
 ## WinGet certificate failures
 

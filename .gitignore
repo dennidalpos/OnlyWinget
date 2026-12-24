@@ -6,7 +6,6 @@ out/
 publish/
 tmp/
 /packages/
-dependencies/windowsappsdk/
 
 # The landing expects this directory. Download payloads and backups are local.
 !/landing/build/
