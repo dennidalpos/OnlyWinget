@@ -71,7 +71,7 @@ This uses isolated local clones and sentinel assets, accepts lightweight/annotat
 
 ## Artifact
 
-Review [CREDITS.md](../CREDITS.md#redistribution-check) and compare `ThirdPartyNotices` in the exact portable ZIP and installed setup against the packaging output. The setup also supplies `ThirdPartyNotices/NSIS` with the matching LZMA license, source availability notice and source archive. Record SHA-256 for both artifacts and confirm the Microsoft redistribution and end-user terms before distribution.
+Review [CREDITS.md](../CREDITS.md#redistribution-check) and compare `ThirdPartyNotices` in the exact portable ZIP and installed setup against the packaging output. The setup also supplies `ThirdPartyNotices/NSIS` with the matching LZMA license, source availability notice and source archive. Record SHA-256 for both artifacts. Builds are not byte-for-byte reproducible: packaging again replaces the pair in `artifacts/dist` with files that have different hashes, so compare the hashes before using or uploading a recorded pair. Confirm the Microsoft redistribution and end-user terms before distribution.
 
 `landing/build/` contains a tracked directory marker. Download binaries and their backups stay local. Check the exact filenames and SHA-256 hashes against the intended build before uploading the landing files.
 

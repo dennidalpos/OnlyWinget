@@ -9,8 +9,10 @@ OnlyWinget is a WinUI 3 desktop client for local `winget` package workflows and 
 - `src/OnlyWinget.Infrastructure`: SQLite workspace persistence (`EF Core 10`), WinGet CLI execution, Windows Update COM automation and capability probing.
 - `src/OnlyWinget`: WinUI 3 presentation shell targeting `.NET 10` and Windows 10 build `17763`, configured via `Microsoft.Extensions.Hosting` (`Host.CreateDefaultBuilder()`), Serilog structured logging, and `CommunityToolkit.Mvvm` ViewModels.
 - `src/OnlyWinget.Setup`: NSIS setup script and assets, packaged by `scripts/package.ps1`.
-- `tests/OnlyWinget.Tests`: xUnit tests for domain, application, infrastructure, and automated UI Automation accessibility audits.
-- `scripts`: PowerShell entrypoints.
+- `tests/OnlyWinget.Tests`: xUnit tests for domain, application, infrastructure and presentation logic.
+- `scripts`: PowerShell entrypoints, including the UI Automation checks in `ui-test.ps1`.
+- `assets`: master logo and the interface screenshots in `assets/screenshots`.
+- `landing`: static download site. `landing/assets/gallery` holds its own copies of the screenshots; update both folders together.
 
 ## Dependency Rule
 
@@ -34,13 +36,13 @@ Application lifecycle and Dependency Injection are managed in `AppComposition.cs
 
 ## Local State & Persistence
 
-Primary workspace persistence is stored in an embedded **SQLite** database managed via **Entity Framework Core 10**:
+The workspace is stored in an embedded **SQLite** database managed via **Entity Framework Core 10**:
 
 ```text
 %LOCALAPPDATA%\OnlyWinget\onlywinget.db
 ```
 
-The workspace is stored in SQLite (`%LOCALAPPDATA%\OnlyWinget\onlywinget.db`). Other local state files include:
+Other local state files include:
 
 ```text
 %LOCALAPPDATA%\OnlyWinget\source-preferences-v1.json
@@ -69,7 +71,7 @@ Application snapshots, selections, metadata, activity and workflow publication s
 
 ## Native Interop & Capabilities
 
-Application startup builds the `IHost`, loads the SQLite workspace, checks OS support, Windows edition, display version, UI culture/language (`CultureInfo.CurrentUICulture`) and UAC elevation privileges. `ISystemCapabilityService` probes the `winget` CLI, checks PowerShell 7 Core (`pwsh.exe`) and Windows PowerShell 5.1 (`powershell.exe`) with dynamic fallback, and probes Windows Update COM activation through PowerShell. Startup also lists package sources.
+Application startup builds the `IHost`, loads the SQLite workspace, checks OS support and UAC elevation privileges. `ISystemCapabilityService` probes the `winget` CLI, checks PowerShell 7 Core (`pwsh.exe`) and Windows PowerShell 5.1 (`powershell.exe`) with dynamic fallback, and probes Windows Update COM activation through PowerShell. Startup also lists package sources.
 
 Source defaults are initialized once using the persisted `DefaultSourcesConfigured` flag. Refresh preserves existing URLs and local disabled choices; missing defaults are added only with elevation. Add/remove/reset enforce elevation in Application and presentation. Source mutations and preference saving use the same guarded lifetime and linked cancellation token; saved preferences are published before the final idle notification. Capability and installed-status probes propagate cancellation. See [source operations](operations.md#source-preferences-and-privileges).
 
@@ -82,12 +84,11 @@ Source defaults are initialized once using the persisted `DefaultSourcesConfigur
 
 The WinUI shell is route-driven through `Shell/NavigationRegistry.cs`. User-facing routes are Home, Packages, Updates, Sources, Activity, and Settings. ViewModels use **`CommunityToolkit.Mvvm`**, including field-based `[ObservableProperty]` generators and `[RelayCommand]` where applicable. Feature ViewModels receive workflow state-change events and dispatch presentation updates through the UI dispatcher; command bars use typed `UiCommand` definitions.
 
-Reusable presentation primitives live under `DesignSystem`: `PageScaffold` owns page chrome and responsive spacing, `OnlyWingetCommandBar` renders typed `UiCommand` definitions, and `OnlyWingetResponsivePanel`/`OnlyWingetWrapPanel` provide adaptive layout. State controls (`StatePresenter`) provide consistent inline status and error transitions. `OnlyWingetTable` owns shared header/row columns, `ListView` virtualization with `ItemsStackPanel`, horizontal scrolling, keyboard multi-selection, mixed select-all, UI Automation names, and stable collection binding.
+Reusable presentation primitives live under `DesignSystem`: `PageScaffold` owns page chrome and responsive spacing, `OnlyWingetCommandBar` renders typed `UiCommand` definitions, and `OnlyWingetResponsivePanel`/`OnlyWingetWrapPanel` provide adaptive layout. State controls (`StatePresenter`) provide consistent inline status and error transitions. `OnlyWingetTable` has no per-column filters: search and filters belong to the pages. It owns shared header/row columns, `ListView` virtualization with `ItemsStackPanel`, horizontal scrolling, keyboard multi-selection, mixed select-all, UI Automation names, and stable collection binding.
 
 `Controls/OperationTrackerControl` is hosted above the page content in `MainWindow`. It shows operation progress and cancellation while a workflow is active, and briefly retains its completion status.
 
 Feature ViewModels own operations, cancellation, validation, confirmation, clipboard, settings, and picker orchestration through the UI service collection created in `AppComposition`.
-
 
 ## Installer
 
