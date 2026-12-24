@@ -10,7 +10,7 @@ WinGet and PowerShell 7 must be in trusted directories listed by absolute path i
 
 Start OnlyWinget.exe after installation or extracting the entire portable ZIP. Check the [requirements](../README.md#requirements). The app loads the local workspace and detects capabilities. Resolve loading errors before saving new data; preserve the current files when investigating a load error or an unsupported workspace schema.
 
-Navigation contains Home, Packages, Updates, Sources, Activity and Settings. Search is a Packages mode. The navigation also offers **Open logs**. Home shows CPU, memory, disk, uptime, Windows version and connectivity.
+Navigation contains Home, Packages, Updates, Sources, Activity and Settings. Search is a Packages mode. The navigation also offers **Open logs**. Home shows CPU, memory, disk, uptime, Windows version and connectivity. These values refresh every 5 seconds while Home is open and the window is not minimized.
 
 ~~~mermaid
 flowchart LR

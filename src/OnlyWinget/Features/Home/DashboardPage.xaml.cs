@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using OnlyWinget.Application.System;
@@ -9,6 +11,8 @@ namespace OnlyWinget.Features.Home;
 public sealed partial class DashboardPage : Page
 {
     private readonly DashboardViewModel viewModel;
+    private readonly DispatcherQueueTimer metricsTimer;
+    private AppWindow? appWindow;
 
     public DashboardPage()
     {
@@ -17,6 +21,9 @@ public sealed partial class DashboardPage : Page
         viewModel = new(Dispatch, metricsService);
         MetricRepeater.ItemsSource = viewModel.Metrics;
         viewModel.PropertyChanged += OnViewModelChanged;
+        metricsTimer = DispatcherQueue.CreateTimer();
+        metricsTimer.Interval = TimeSpan.FromSeconds(5);
+        metricsTimer.Tick += (_, _) => viewModel.RefreshMetrics();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -25,9 +32,38 @@ public sealed partial class DashboardPage : Page
     {
         viewModel.Activate();
         PageState.Present(viewModel.PageState);
+
+        // Loaded can be raised again without Unloaded in between: never subscribe twice.
+        if (appWindow is not null) appWindow.Changed -= OnAppWindowChanged;
+        appWindow = App.AppWindow;
+        if (appWindow is not null) appWindow.Changed += OnAppWindowChanged;
+        UpdateMetricsTimer();
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs args) => viewModel.Deactivate();
+    private void OnUnloaded(object sender, RoutedEventArgs args)
+    {
+        metricsTimer.Stop();
+        if (appWindow is not null) appWindow.Changed -= OnAppWindowChanged;
+        appWindow = null;
+        viewModel.Deactivate();
+    }
+
+    // Minimizing and restoring move and resize the native window, so both raise Changed; the presenter then
+    // tells the actual state.
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args) => UpdateMetricsTimer();
+
+    private void UpdateMetricsTimer()
+    {
+        if (appWindow?.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+        {
+            metricsTimer.Stop();
+        }
+        else if (!metricsTimer.IsRunning)
+        {
+            viewModel.RefreshMetrics();
+            metricsTimer.Start();
+        }
+    }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs args)
     {

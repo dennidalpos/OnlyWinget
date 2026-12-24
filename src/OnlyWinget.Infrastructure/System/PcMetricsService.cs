@@ -8,9 +8,20 @@ namespace OnlyWinget.Infrastructure.System;
 
 public sealed class PcMetricsService : IPcMetricsService
 {
-    private long lastIdleTime;
-    private long lastTotalTime;
+    private static readonly TimeSpan CpuSamplePause = TimeSpan.FromMilliseconds(250);
+
+    private readonly Func<(long Idle, long Total)?> readCpuTimes;
+    private readonly CpuUsageCalculator cpuUsageCalculator = new();
+    private readonly Lock cpuLock = new();
+    private readonly Lock networkLock = new();
     private (PcNetworkStatus status, DateTime timestamp) cachedNetworkStatus = (PcNetworkStatus.Unknown, DateTime.MinValue);
+
+    public PcMetricsService()
+        : this(ReadSystemTimes)
+    {
+    }
+
+    public PcMetricsService(Func<(long Idle, long Total)?> readCpuTimes) => this.readCpuTimes = readCpuTimes;
 
     public PcMetrics GetCurrentMetrics()
     {
@@ -38,23 +49,17 @@ public sealed class PcMetricsService : IPcMetricsService
     {
         try
         {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
-                GetSystemTimes(out var idleFt, out var kernelFt, out var userFt))
+            lock (cpuLock)
             {
-                var idleTime = FileTimeToLong(idleFt);
-                var totalTime = FileTimeToLong(kernelFt) + FileTimeToLong(userFt);
-
-                var idleDelta = idleTime - lastIdleTime;
-                var totalDelta = totalTime - lastTotalTime;
-
-                lastIdleTime = idleTime;
-                lastTotalTime = totalTime;
-
-                if (totalDelta > 0 && lastTotalTime > 0)
+                var usage = SampleCpuUsage();
+                if (usage is null)
                 {
-                    var cpu = 100.0 * (1.0 - ((double)idleDelta / totalDelta));
-                    return Math.Clamp(Math.Round(cpu, 1), 0.0, 100.0);
+                    // No recent reference: measure over a short interval instead of showing a made-up value.
+                    Thread.Sleep(CpuSamplePause);
+                    usage = SampleCpuUsage();
                 }
+
+                return usage ?? 0.0;
             }
         }
         catch (Exception exception)
@@ -63,6 +68,17 @@ public sealed class PcMetricsService : IPcMetricsService
         }
         return 0.0;
     }
+
+    private double? SampleCpuUsage() =>
+        readCpuTimes() is { } times
+            ? cpuUsageCalculator.Add(times.Idle, times.Total, TimeSpan.FromMilliseconds(Environment.TickCount64))
+            : null;
+
+    private static (long Idle, long Total)? ReadSystemTimes() =>
+        RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
+        GetSystemTimes(out var idleFt, out var kernelFt, out var userFt)
+            ? (FileTimeToLong(idleFt), FileTimeToLong(kernelFt) + FileTimeToLong(userFt))
+            : null;
 
     private static (double percent, double? usedGb, double? totalGb) GetRamInfo()
     {
@@ -150,6 +166,14 @@ public sealed class PcMetricsService : IPcMetricsService
     }
 
     private PcNetworkStatus GetNetworkStatus()
+    {
+        lock (networkLock)
+        {
+            return ReadNetworkStatus();
+        }
+    }
+
+    private PcNetworkStatus ReadNetworkStatus()
     {
         try
         {

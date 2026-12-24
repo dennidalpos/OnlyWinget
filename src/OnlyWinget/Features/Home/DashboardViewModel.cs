@@ -37,7 +37,7 @@ public sealed partial class DashboardViewModel : FeatureViewModel
     public bool IsBusy => OperationalStatus == TextResources.Get("Dashboard_Busy");
     public string ActivePresetDisplay => $"{TextResources.Get("Dashboard_ActivePreset")}: {ActivePreset}";
 
-    private int metricsRefreshVersion;
+    private bool isReadingMetrics;
 
     protected override void Refresh()
     {
@@ -56,17 +56,29 @@ public sealed partial class DashboardViewModel : FeatureViewModel
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(ActivePresetDisplay));
 
-        var currentVersion = Interlocked.Increment(ref metricsRefreshVersion);
+        RefreshMetrics();
+    }
+
+    /// <summary>Call on the UI thread. A request made while a reading is running is served by that reading.</summary>
+    public void RefreshMetrics()
+    {
+        if (isReadingMetrics) return;
+        isReadingMetrics = true;
         Task.Run(() =>
         {
-            var pcMetrics = metricsService.GetCurrentMetrics();
-            if (Volatile.Read(ref metricsRefreshVersion) != currentVersion) return;
-
-            Dispatch(() =>
+            PcMetrics? pcMetrics = null;
+            try
             {
-                if (Volatile.Read(ref metricsRefreshVersion) != currentVersion) return;
-                UpdateMetrics(pcMetrics);
-            });
+                pcMetrics = metricsService.GetCurrentMetrics();
+            }
+            finally
+            {
+                Dispatch(() =>
+                {
+                    isReadingMetrics = false;
+                    if (pcMetrics is not null) UpdateMetrics(pcMetrics);
+                });
+            }
         });
     }
 

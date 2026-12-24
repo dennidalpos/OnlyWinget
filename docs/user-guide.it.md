@@ -23,7 +23,7 @@ flowchart TD
     Home --> Settings["Impostazioni"]
 ```
 
-Home mostra CPU, memoria, disco, uptime, versione di Windows e connettività, oltre allo stato operativo. Le metriche non sostituiscono una diagnosi completa della salute del PC.
+Home mostra CPU, memoria, disco, uptime, versione di Windows e connettività, oltre allo stato operativo. Questi valori si aggiornano ogni 5 secondi finché Home è aperta e la finestra non è ridotta a icona. Le metriche non sostituiscono una diagnosi completa della salute del PC.
 
 ## 1. Creare e usare un preset
 

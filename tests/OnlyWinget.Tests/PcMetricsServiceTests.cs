@@ -1,4 +1,3 @@
-using System.Reflection;
 using OnlyWinget.Infrastructure.System;
 using Xunit;
 
@@ -27,19 +26,34 @@ public class PcMetricsServiceTests
         Assert.True(Enum.IsDefined(metrics.NetworkStatus));
     }
 
-    // Regression test: the CPU-delta bookkeeping fields (lastIdleTime/lastTotalTime) used to be
-    // `static`, so every PcMetricsService instance shared the same counters even though the service
-    // is registered as a singleton (harmless today, but fragile for any future second instance, e.g.
-    // in tests). They must be per-instance fields now.
     [Fact]
-    public void CpuDeltaFieldsAreInstanceStateNotShared()
+    public void FirstReadingMeasuresACurrentIntervalInsteadOfTheAverageSinceBoot()
     {
-        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        Assert.NotNull(typeof(PcMetricsService).GetField("lastIdleTime", flags));
-        Assert.NotNull(typeof(PcMetricsService).GetField("lastTotalTime", flags));
+        var service = new PcMetricsService(Samples((900, 1000), (910, 1100)));
 
-        var staticFlags = BindingFlags.NonPublic | BindingFlags.Static;
-        Assert.Null(typeof(PcMetricsService).GetField("lastIdleTime", staticFlags));
-        Assert.Null(typeof(PcMetricsService).GetField("lastTotalTime", staticFlags));
+        Assert.Equal(90.0, service.GetCurrentMetrics().CpuUsagePercent);
+    }
+
+    [Fact]
+    public void CpuSampleStateIsNotSharedBetweenInstances()
+    {
+        var first = new PcMetricsService(Samples((900, 1000), (910, 1100)));
+        var second = new PcMetricsService(Samples((5000, 6000), (5075, 6100)));
+
+        first.GetCurrentMetrics();
+
+        Assert.Equal(25.0, second.GetCurrentMetrics().CpuUsagePercent);
+    }
+
+    [Fact]
+    public void UnavailableSystemTimesReportZero()
+    {
+        Assert.Equal(0.0, new PcMetricsService(() => null).GetCurrentMetrics().CpuUsagePercent);
+    }
+
+    private static Func<(long Idle, long Total)?> Samples(params (long Idle, long Total)[] samples)
+    {
+        var queue = new Queue<(long Idle, long Total)>(samples);
+        return () => queue.Dequeue();
     }
 }
