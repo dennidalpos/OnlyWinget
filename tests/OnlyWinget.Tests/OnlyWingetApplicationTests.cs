@@ -601,7 +601,7 @@ public sealed class OnlyWingetApplicationTests
 
         Assert.False(result.Succeeded);
         Assert.Equal("Missing.App", Assert.Single(app.State.Updates).Package.Id);
-        var row = Assert.Single(PresentationStateMapper.FromApplicationState(app.State).Updates.Updates);
+        var row = Assert.Single(PresentationStateMapper.ToUpdatesState(app.State).Updates);
         Assert.Equal("Operation_Status_Failed", row.Status);
         Assert.Equal("Package was not found. (Exit code: 1 / 0x00000001)", row.ErrorDetails);
     }
@@ -638,16 +638,14 @@ public sealed class OnlyWingetApplicationTests
         Assert.True(app.State.LastOperationResults[0].Succeeded);
         Assert.True(app.State.LastOperationResults[1].Succeeded);
 
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
-        Assert.Equal(2, presentation.Updates.OperationResults.Count);
-        var gitResult = presentation.Updates.OperationResults.First(r => r.PackageId == "Git.Git");
-        var warningResult = presentation.Updates.OperationResults.First(r => r.PackageId == "NotApplicable.App");
+        var presentation = PresentationStateMapper.ToUpdatesState(app.State);
+        Assert.Equal(2, presentation.OperationResults.Count);
+        var gitResult = presentation.OperationResults.First(r => r.PackageId == "Git.Git");
+        var warningResult = presentation.OperationResults.First(r => r.PackageId == "NotApplicable.App");
 
         Assert.Equal("Operation_Status_Succeeded", gitResult.Status);
-        Assert.False(gitResult.IsWarning);
 
         Assert.Equal("Operation_Status_Warning", warningResult.Status);
-        Assert.True(warningResult.IsWarning);
 
         var warningActivity = app.State.Activity.FirstOrDefault(a => a.Title == "NotApplicable.App");
         Assert.NotNull(warningActivity);
@@ -721,7 +719,7 @@ public sealed class OnlyWingetApplicationTests
         await app.RefreshSourcesAsync(CancellationToken.None);
         await app.RefreshUpdatesAsync(CancellationToken.None);
 
-        var row = Assert.Single(PresentationStateMapper.FromApplicationState(app.State).Updates.Updates);
+        var row = Assert.Single(PresentationStateMapper.ToUpdatesState(app.State).Updates);
         Assert.Equal("Value_Unknown", row.Publisher);
         Assert.Equal("Update_Status_Available", row.Status);
     }
@@ -741,13 +739,15 @@ public sealed class OnlyWingetApplicationTests
         await app.SearchAsync("git", CancellationToken.None);
         app.ToggleAllSearchResults();
 
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
+        var presetsState = PresentationStateMapper.ToPresetsState(app.State);
+        var searchState = PresentationStateMapper.ToSearchState(app.State);
+        var updatesState = PresentationStateMapper.ToUpdatesState(app.State);
 
-        Assert.Equal("Default", presentation.Presets.ActivePresetName);
-        var row = Assert.Single(presentation.Search.Results);
+        Assert.Equal("Default", presetsState.ActivePresetName);
+        var row = Assert.Single(searchState.Results);
         Assert.Equal("The Git Development Community", row.Publisher);
-        Assert.True(presentation.Search.Commands.Single(command => command.Id == UiCommandId.AddSearchResults).IsEnabled);
-        Assert.False(presentation.Updates.Commands.Single(command => command.Id == UiCommandId.CancelOperation).IsEnabled);
+        Assert.True(searchState.Commands.Single(command => command.Id == UiCommandId.AddSearchResults).IsEnabled);
+        Assert.False(updatesState.Commands.Single(command => command.Id == UiCommandId.CancelOperation).IsEnabled);
     }
 
     [Fact]
@@ -765,7 +765,7 @@ public sealed class OnlyWingetApplicationTests
         await app.RefreshSourcesAsync(CancellationToken.None);
         await app.SearchAsync("chrome", CancellationToken.None);
 
-        var rows = PresentationStateMapper.FromApplicationState(app.State).Search.Results;
+        var rows = PresentationStateMapper.ToSearchState(app.State).Results;
 
         Assert.Equal(2, resolver.Requests.Count);
         Assert.Contains(rows, row => row.PackageId == "Git.Git" && row.Publisher == "The Git Development Community");
@@ -793,13 +793,13 @@ public sealed class OnlyWingetApplicationTests
         app.ToggleAllUpdates();
         var result = await app.ApplySelectedUpdatesAsync(CancellationToken.None);
 
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
-        var row = Assert.Single(presentation.Updates.Updates);
+        var presentation = PresentationStateMapper.ToUpdatesState(app.State);
+        var row = Assert.Single(presentation.Updates);
 
         Assert.False(result.Succeeded);
         Assert.Equal("Operation_Status_Failed", row.Status);
         Assert.Equal("Package was not found. (Exit code: 1 / 0x00000001)", row.ErrorDetails);
-        Assert.Single(presentation.Updates.OperationResults);
+        Assert.Single(presentation.OperationResults);
     }
 
     [Fact]
@@ -856,14 +856,14 @@ public sealed class OnlyWingetApplicationTests
         await app.ScanWindowsUpdatesAsync(new WindowsUpdateOptions(), CancellationToken.None);
         app.ToggleAllWindowsUpdates();
         var result = await app.InstallSelectedWindowsUpdatesAsync(new WindowsUpdateOptions(), CancellationToken.None);
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
+        var presentation = PresentationStateMapper.ToWindowsUpdateState(app.State);
 
         Assert.True(result.Succeeded);
         Assert.True(windowsUpdates.LastInstallSelection?.Single() == identity);
-        var update = Assert.Single(presentation.WindowsUpdates.Updates);
+        var update = Assert.Single(presentation.Updates);
         Assert.Equal("KB5000001", update.KnowledgeBaseArticles);
         Assert.Equal(12_345_678UL, update.MaxDownloadSize);
-        Assert.True(Assert.Single(presentation.WindowsUpdates.Results).RebootRequired);
+        Assert.True(Assert.Single(presentation.Results).RebootRequired);
     }
 
     [Fact]
@@ -878,14 +878,15 @@ public sealed class OnlyWingetApplicationTests
         await app.RefreshSourcesAsync(CancellationToken.None);
         await app.AddPackageToActivePresetAsync(new PackageIdentity("Git.Git", "winget"), CancellationToken.None);
 
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
+        var dashboard = PresentationStateMapper.ToDashboardState(app.State);
+        var sourcesState = PresentationStateMapper.ToSourceState(app.State);
 
-        Assert.True(presentation.Dashboard.IsWingetAvailable);
-        Assert.Equal(2, presentation.Sources.Sources.Count);
-        var source = presentation.Sources.Sources.Single(s => s.Name == "winget");
+        Assert.True(dashboard.IsWingetAvailable);
+        Assert.Equal(2, sourcesState.Sources.Count);
+        var source = sourcesState.Sources.Single(s => s.Name == "winget");
         Assert.Equal("winget", source.Name);
         Assert.Equal("Source_Type_Default", source.Type);
-        Assert.True(presentation.Sources.Commands.Single(command => command.Id == UiCommandId.UpdateSources).IsEnabled);
+        Assert.True(sourcesState.Commands.Single(command => command.Id == UiCommandId.UpdateSources).IsEnabled);
     }
 
     [Fact]
@@ -898,11 +899,11 @@ public sealed class OnlyWingetApplicationTests
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
 
         var result = await app.SearchAsync("git", CancellationToken.None);
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
+        var presentation = PresentationStateMapper.ToSearchState(app.State);
 
         Assert.False(result.Succeeded);
         Assert.Contains("winget is not available", result.Error, StringComparison.Ordinal);
-        Assert.False(presentation.Search.Commands.Single(command => command.Id == UiCommandId.SearchPackages).IsEnabled);
+        Assert.False(presentation.Commands.Single(command => command.Id == UiCommandId.SearchPackages).IsEnabled);
     }
 
     [Fact]
@@ -1302,9 +1303,9 @@ public sealed class OnlyWingetApplicationTests
         var saveResult = await app.SaveWorkspaceAsync(CancellationToken.None);
         Assert.True(saveResult.Succeeded);
 
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
+        var presentation = PresentationStateMapper.ToPresetsState(app.State);
         Assert.Equal(new[] { "APreset", "MPreset", "ZPreset" }, app.State.Workspace.Presets.Select(p => p.Name));
-        Assert.Equal(new[] { "APreset", "MPreset", "ZPreset" }, presentation.Presets.PresetNames);
+        Assert.Equal(new[] { "APreset", "MPreset", "ZPreset" }, presentation.PresetNames);
     }
 
     [Fact]
@@ -1319,9 +1320,9 @@ public sealed class OnlyWingetApplicationTests
         await app.RefreshSourcesAsync(CancellationToken.None);
         await app.SearchAsync("test", CancellationToken.None);
 
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
-        Assert.Equal("AName", presentation.Search.Results[0].Name);
-        Assert.Equal("ZName", presentation.Search.Results[1].Name);
+        var searchState = PresentationStateMapper.ToSearchState(app.State);
+        Assert.Equal("AName", searchState.Results[0].Name);
+        Assert.Equal("ZName", searchState.Results[1].Name);
 
         // 2. Windows Updates
         var winUpdates = new StubWindowsUpdateService(
@@ -1334,9 +1335,9 @@ public sealed class OnlyWingetApplicationTests
         await app.RefreshCapabilitiesAsync(CancellationToken.None);
         await app.ScanWindowsUpdatesAsync(new WindowsUpdateOptions(), CancellationToken.None);
 
-        presentation = PresentationStateMapper.FromApplicationState(app.State);
-        Assert.Equal("ATitle", presentation.WindowsUpdates.Updates[0].Title);
-        Assert.Equal("ZTitle", presentation.WindowsUpdates.Updates[1].Title);
+        var windowsState = PresentationStateMapper.ToWindowsUpdateState(app.State);
+        Assert.Equal("ATitle", windowsState.Updates[0].Title);
+        Assert.Equal("ZTitle", windowsState.Updates[1].Title);
 
         // 3. Preset Packages
         var resolver = new StubPackageResolver(
@@ -1349,9 +1350,9 @@ public sealed class OnlyWingetApplicationTests
         await app.AddPackageToActivePresetAsync(new PackageIdentity("Z.Package", "winget"), CancellationToken.None);
         await app.AddPackageToActivePresetAsync(new PackageIdentity("A.Package", "winget"), CancellationToken.None);
 
-        presentation = PresentationStateMapper.FromApplicationState(app.State);
-        Assert.Equal("A.Package", presentation.Presets.Packages[0].PackageId);
-        Assert.Equal("Z.Package", presentation.Presets.Packages[1].PackageId);
+        var presetsState = PresentationStateMapper.ToPresetsState(app.State);
+        Assert.Equal("A.Package", presetsState.Packages[0].PackageId);
+        Assert.Equal("Z.Package", presetsState.Packages[1].PackageId);
     }
 
     [Fact]
@@ -1431,8 +1432,8 @@ public sealed class OnlyWingetApplicationTests
     {
         var app = CreateApplication();
         app.AddPreset("Default");
-        var presentation = PresentationStateMapper.FromApplicationState(app.State);
-        var removeCmd = presentation.Presets.Commands.Single(c => c.Id == UiCommandId.RemovePreset);
+        var presentation = PresentationStateMapper.ToPresetsState(app.State);
+        var removeCmd = presentation.Commands.Single(c => c.Id == UiCommandId.RemovePreset);
         Assert.Equal("Dialog_RemovePreset_Message", removeCmd.ConfirmationResourceKey);
     }
 
@@ -2833,13 +2834,17 @@ public sealed class OnlyWingetApplicationTests
             Assert.True(app.State.PageErrors.Keys.SequenceEqual([page]),
                 $"Case {index}: expected {page}, got [{string.Join(", ", app.State.PageErrors)}]");
             Assert.Contains(app.State.Activity, entry => entry.Severity == ActivitySeverity.Error);
-            var shown = PresentationStateMapper.FromApplicationState(app.State);
             var history = PresentationStateMapper.ToWindowsUpdateHistoryState(app.State);
             (AppPage Page, string? Error)[] pages =
             [
-                (AppPage.Home, shown.Dashboard.Error), (AppPage.Presets, shown.Presets.Error), (AppPage.Search, shown.Search.Error),
-                (AppPage.WingetUpdates, shown.Updates.Error), (AppPage.WindowsUpdates, shown.WindowsUpdates.Error),
-                (AppPage.WindowsUpdateHistory, history.Error), (AppPage.Sources, shown.Sources.Error), (AppPage.Activity, shown.Activity.Error)
+                (AppPage.Home, PresentationStateMapper.ToDashboardState(app.State).Error),
+                (AppPage.Presets, PresentationStateMapper.ToPresetsState(app.State).Error),
+                (AppPage.Search, PresentationStateMapper.ToSearchState(app.State).Error),
+                (AppPage.WingetUpdates, PresentationStateMapper.ToUpdatesState(app.State).Error),
+                (AppPage.WindowsUpdates, PresentationStateMapper.ToWindowsUpdateState(app.State).Error),
+                (AppPage.WindowsUpdateHistory, history.Error),
+                (AppPage.Sources, PresentationStateMapper.ToSourceState(app.State).Error),
+                (AppPage.Activity, PresentationStateMapper.ToActivityState(app.State).Error)
             ];
             Assert.All(pages, entry => Assert.Equal(entry.Page == page, entry.Error is not null));
         }

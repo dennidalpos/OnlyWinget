@@ -105,12 +105,6 @@ public sealed class PresentationStateMapperTests
     }
 
     [Fact]
-    public void FromApplicationStateThrowsOnNull()
-    {
-        Assert.Throws<ArgumentNullException>(() => PresentationStateMapper.FromApplicationState(null!));
-    }
-
-    [Fact]
     public void IndividualSliceMappersThrowOnNull()
     {
         Assert.Throws<ArgumentNullException>(() => PresentationStateMapper.ToDashboardState(null!));
@@ -214,30 +208,6 @@ public sealed class PresentationStateMapperTests
 
         Assert.NotEmpty(activityState.Entries);
         Assert.NotEmpty(activityState.Commands);
-    }
-
-    [Fact]
-    public void FromApplicationStateMatchesIndividualSlices()
-    {
-        var app = CreateApp();
-        app.AddPreset("Design");
-
-        var combined = PresentationStateMapper.FromApplicationState(app.State);
-        var dashboard = PresentationStateMapper.ToDashboardState(app.State);
-        var presets = PresentationStateMapper.ToPresetsState(app.State);
-        var search = PresentationStateMapper.ToSearchState(app.State);
-        var updates = PresentationStateMapper.ToUpdatesState(app.State);
-        var winUpdates = PresentationStateMapper.ToWindowsUpdateState(app.State);
-        var sources = PresentationStateMapper.ToSourceState(app.State);
-        var activity = PresentationStateMapper.ToActivityState(app.State);
-
-        Assert.Equal(dashboard.ActivePresetName, combined.Dashboard.ActivePresetName);
-        Assert.Equal(presets.ActivePresetName, combined.Presets.ActivePresetName);
-        Assert.Equal(search.IsLoading, combined.Search.IsLoading);
-        Assert.Equal(updates.IsLoading, combined.Updates.IsLoading);
-        Assert.Equal(winUpdates.IsScanning, combined.WindowsUpdates.IsScanning);
-        Assert.Equal(sources.Sources.Count, combined.Sources.Sources.Count);
-        Assert.Equal(activity.Entries.Count, combined.Activity.Entries.Count);
     }
 
     [Fact]

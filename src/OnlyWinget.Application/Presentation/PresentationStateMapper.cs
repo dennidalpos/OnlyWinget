@@ -7,20 +7,6 @@ namespace OnlyWinget.Application.Presentation;
 
 public static class PresentationStateMapper
 {
-    public static OnlyWingetPresentationState FromApplicationState(OnlyWingetState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-
-        return new OnlyWingetPresentationState(
-            ToDashboardState(state),
-            ToPresetsState(state),
-            ToSearchState(state),
-            ToUpdatesState(state),
-            ToWindowsUpdateState(state),
-            ToSourceState(state),
-            ToActivityState(state));
-    }
-
     public static DashboardPresentationState ToDashboardState(OnlyWingetState state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -357,7 +343,6 @@ public static class PresentationStateMapper
                     result.Selection.Package.Source,
                     result.Selection.Action,
                     result.Succeeded,
-                    isWarning,
                     isWarning ? "Operation_Status_Warning" : result.Error?.Kind == WingetErrorKind.Cancelled
                         ? "Operation_Status_Cancelled" : (result.Succeeded ? "Operation_Status_Succeeded" : "Operation_Status_Failed"),
                     errorDetails,
