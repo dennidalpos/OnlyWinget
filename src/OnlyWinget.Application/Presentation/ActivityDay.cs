@@ -7,4 +7,7 @@ public sealed record ActivityDay(string Label, IReadOnlyList<ActivityRow> Entrie
         other is not null && Label == other.Label && Entries.SequenceEqual(other.Entries);
 
     public override int GetHashCode() => HashCode.Combine(Label, Entries.Count);
+
+    // WinUI takes the accessible name of a group from ToString().
+    public override string ToString() => Label;
 }

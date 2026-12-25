@@ -73,4 +73,7 @@ public sealed class SourceRow : INotifyPropertyChanged
 
     public override int GetHashCode() =>
         global::System.HashCode.Combine(name, argument, type, status, isEnabled);
+
+    // WinUI takes the accessible name of a list item from ToString().
+    public override string ToString() => name;
 }
