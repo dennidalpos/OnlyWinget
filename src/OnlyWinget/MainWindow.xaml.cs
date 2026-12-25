@@ -127,17 +127,11 @@ public sealed partial class MainWindow : Window
             if (languageChanged)
             {
                 lastLanguage = currentSettings.Language;
-
-                var selectedRoute = RootNavigation.SelectedItem is NavigationViewItem selected
-                    ? selected.Tag?.ToString()
-                    : null;
-                selectedRoute ??= routeDefinitions.Single(route => route.IsSettings).Id;
-
                 pageCache.Clear();
                 UpdateStatusBadges();
                 BuildNavigation();
-                SelectRoute(selectedRoute);
-                ShowPage(selectedRoute);
+                SelectRoute(currentRouteId);
+                ShowPage(currentRouteId);
             }
         });
     }
@@ -317,6 +311,7 @@ public sealed partial class MainWindow : Window
     {
         RootNavigation.Loaded -= OnLoaded;
         UpdateTitleBarPadding();
+        UpdateSettingsItem();
         try
         {
             await AppComposition.CreateStartupOrchestrator().InitializeAsync(windowLifetime.Token);
@@ -438,47 +433,47 @@ public sealed partial class MainWindow : Window
     private void BuildNavigation()
     {
         RootNavigation.MenuItems.Clear();
-        foreach (var route in routeDefinitions)
+        foreach (var route in routeDefinitions.Where(route => !route.IsSettings))
         {
-            var brushKey = route.Id switch
-            {
-                "home" => "AreaHomeBrush",
-                "packages" => "AreaPackagesBrush",
-                "updates" => "AreaUpdatesBrush",
-                "sources" => "AreaSourcesBrush",
-                "activity" => "AreaActivityBrush",
-                "settings" => "AreaSettingsBrush",
-                _ => null
-            };
-
-            if (route.IsSettings)
-            {
-                if (RootNavigation.SettingsItem is NavigationViewItem settingsItem)
-                {
-                    settingsItem.Content = TextResources.Get(route.LabelResourceKey);
-                    settingsItem.Tag = route.Id;
-                    settingsItem.Icon = new SymbolIcon(route.Icon);
-                    SetIndicatorBrush(settingsItem, brushKey);
-                }
-                continue;
-            }
-
             var item = new NavigationViewItem
             {
                 Content = TextResources.Get(route.LabelResourceKey),
                 Tag = route.Id,
                 Icon = new SymbolIcon(route.Icon)
             };
-            SetIndicatorBrush(item, brushKey);
+            SetIndicatorBrush(item, route.Id switch
+            {
+                "home" => "AreaHomeBrush",
+                "packages" => "AreaPackagesBrush",
+                "updates" => "AreaUpdatesBrush",
+                "sources" => "AreaSourcesBrush",
+                "activity" => "AreaActivityBrush",
+                _ => null
+            });
             AutomationProperties.SetAutomationId(item, $"Nav{char.ToUpperInvariant(route.Id[0])}{route.Id[1..]}");
             RootNavigation.MenuItems.Add(item);
         }
 
+        UpdateSettingsItem();
         if (OpenLogsItem is NavigationViewItem openLogsNav)
         {
             openLogsNav.Content = TextResources.Get("Menu_OpenLogs");
             ToolTipService.SetToolTip(openLogsNav, TextResources.Get("Menu_OpenLogs"));
         }
+    }
+
+    // WinUI creates this item when the navigation loads, with texts in the Windows language.
+    private void UpdateSettingsItem()
+    {
+        if (RootNavigation.SettingsItem is not NavigationViewItem settingsItem) return;
+        var route = routeDefinitions.Single(route => route.IsSettings);
+        var label = TextResources.Get(route.LabelResourceKey);
+        settingsItem.Content = label;
+        AutomationProperties.SetName(settingsItem, label);
+        ToolTipService.SetToolTip(settingsItem, label);
+        settingsItem.Tag = route.Id;
+        settingsItem.Icon = new SymbolIcon(route.Icon);
+        SetIndicatorBrush(settingsItem, "AreaSettingsBrush");
     }
 
     // One brush per theme, so the item's template picks the right one and follows a theme change by itself.
