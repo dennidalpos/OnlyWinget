@@ -25,6 +25,8 @@ flowchart TD
 
 Home mostra CPU, memoria, disco, uptime, versione di Windows e connettività, oltre allo stato operativo. Questi valori si aggiornano ogni 5 secondi finché Home è aperta e la finestra non è ridotta a icona. Le metriche non sostituiscono una diagnosi completa della salute del PC.
 
+Per cambiare la larghezza di una colonna di una tabella, trascina il bordo destro dell'intestazione. Da tastiera, premi Tab finché un'intestazione di colonna riceve il focus, passa da una colonna all'altra con le frecce Sinistra e Destra e cambia la larghezza con Ctrl+Sinistra e Ctrl+Destra. Una colonna non può essere più stretta della sua larghezza minima.
+
 ## 1. Creare e usare un preset
 
 In **Pacchetti → Preset**, crea una lista con un nome oppure selezionane una esistente. Aggiungi le applicazioni tramite ID e sorgente o dalla modalità Cerca. L'identità comprende entrambi: lo stesso ID da sorgenti diverse può rappresentare due voci distinte.

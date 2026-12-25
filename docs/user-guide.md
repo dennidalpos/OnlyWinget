@@ -12,6 +12,8 @@ Start OnlyWinget.exe after installation or extracting the entire portable ZIP. C
 
 Navigation contains Home, Packages, Updates, Sources, Activity and Settings. Search is a Packages mode. The navigation also offers **Open logs**. Home shows CPU, memory, disk, uptime, Windows version and connectivity. These values refresh every 5 seconds while Home is open and the window is not minimized.
 
+To change the width of a table column, drag the right edge of its header. From the keyboard, press Tab until a column header has the focus, move between columns with the Left and Right arrows and change the width with Ctrl+Left and Ctrl+Right. A column cannot be narrower than its minimum width.
+
 ~~~mermaid
 flowchart LR
     Start[Start and load workspace] --> State{Loaded?}

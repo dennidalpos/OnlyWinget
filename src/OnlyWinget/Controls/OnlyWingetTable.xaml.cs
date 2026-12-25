@@ -21,6 +21,7 @@ public sealed partial class OnlyWingetTable : UserControl
     private Grid? headerGrid;
     private CheckBox? headerSelectAllCheckBox;
     private bool hasAutoFitDone;
+    private int resizeTabStop;
     private readonly PropertyGetterCache getterCache = new();
     private readonly ObservableCollection<object> displayedItems = [];
 
@@ -86,7 +87,9 @@ public sealed partial class OnlyWingetTable : UserControl
 
     /// <summary>Optional bool property of the row; when false its checkbox is disabled.</summary>
     public string? SelectableBindingPath { get; set; }
-    public string SelectionLabel { get; set; } = "Select all";
+
+    /// <summary>Accessible name of a row checkbox; {0} is the text that identifies the row.</summary>
+    public string RowSelectionLabel { get; set; } = TextResources.Get("Table_SelectRow");
 
     public event EventHandler<OnlyWingetTableBatchSelectionEventArgs>? BatchSelectionChanged;
     public event EventHandler? ToggleAllRequested;
@@ -210,7 +213,8 @@ public sealed partial class OnlyWingetTable : UserControl
         if (!IsLoaded) return;
         var automationId = AutomationProperties.GetAutomationId(this);
         AutomationProperties.SetAutomationId(Rows, automationId);
-        AutomationProperties.SetName(Rows, AutomationProperties.GetName(this) ?? automationId);
+        var name = AutomationProperties.GetName(this);
+        AutomationProperties.SetName(Rows, string.IsNullOrEmpty(name) ? automationId : name);
 
         RecalculateWidths(ActualWidth);
 
@@ -224,12 +228,15 @@ public sealed partial class OnlyWingetTable : UserControl
     {
         headerGrid = CreateGrid();
         headerSelectAllCheckBox = null;
+        var columnButtons = new Button[Columns.Count];
+        var columnButtonStyle = PresentationValues.GetStyle("TableColumnHeaderButtonStyle");
+        resizeTabStop = Math.Clamp(resizeTabStop, 0, Math.Max(Columns.Count - 1, 0));
         if (IsSelectionEnabled)
         {
             var selectAll = new CheckBox { IsThreeState = true, IsChecked = HeaderSelection, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Tag = "Header", MinWidth = 0, MinHeight = 0, Padding = new Thickness(0) };
             headerSelectAllCheckBox = selectAll;
             AutomationProperties.SetAutomationId(selectAll, $"{AutomationProperties.GetAutomationId(this)}SelectAll");
-            AutomationProperties.SetName(selectAll, SelectionLabel);
+            AutomationProperties.SetName(selectAll, TextResources.Get("Command_Select_All"));
             selectAll.Click += (_, _) =>
             {
                 ToggleAllRequested?.Invoke(this, EventArgs.Empty);
@@ -268,7 +275,35 @@ public sealed partial class OnlyWingetTable : UserControl
                 Padding = new Thickness(0, 6, 0, 6),
                 MaxWidth = layoutHelper.GetWidth(index)
             };
-            cellGrid.Children.Add(header);
+            // The keyboard counterpart of the resize handle. The header is one tab stop: arrows move between columns.
+            var columnButton = new Button { Content = header, Style = columnButtonStyle, IsTabStop = index == resizeTabStop };
+            AutomationProperties.SetName(columnButton, string.Format(TextResources.Get("Table_ResizeColumn"), Columns[index].Header));
+            AutomationProperties.SetHelpText(columnButton, TextResources.Get("Table_ResizeColumnHelp"));
+            columnButtons[index] = columnButton;
+            var buttonIndex = index;
+            columnButton.GotFocus += (_, _) =>
+            {
+                columnButtons[resizeTabStop].IsTabStop = false;
+                resizeTabStop = buttonIndex;
+                columnButton.IsTabStop = true;
+            };
+            columnButton.KeyDown += (_, args) =>
+            {
+                if (args.Key is not (Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Right)) return;
+                var direction = args.Key == Windows.System.VirtualKey.Left ? -1 : 1;
+                if (IsKeyDown(Windows.System.VirtualKey.Control))
+                {
+                    ResizeColumn(buttonIndex, layoutHelper.GetWidth(buttonIndex), direction * TableAccessibility.KeyboardResizeStep);
+                    columnButton.StartBringIntoView();
+                }
+                else
+                {
+                    columnButtons[Math.Clamp(buttonIndex + direction, 0, columnButtons.Length - 1)].Focus(FocusState.Keyboard);
+                }
+                // Left unhandled, the list would move the focus as well.
+                args.Handled = true;
+            };
+            cellGrid.Children.Add(columnButton);
 
             var resizeHandle = new CursorGrid
             {
@@ -298,10 +333,7 @@ public sealed partial class OnlyWingetTable : UserControl
                 if (!isDragging) return;
                 var pointerPoint = args.GetCurrentPoint(this);
                 double deltaX = pointerPoint.Position.X - startPointerX;
-                double newWidth = Math.Max(originalWidth + deltaX, 60);
-                Columns[colIndex].Width = new GridLength(newWidth);
-                Columns[colIndex].IsManuallyResized = true;
-                RecalculateWidths(ActualWidth);
+                ResizeColumn(colIndex, originalWidth, deltaX);
                 args.Handled = true;
             };
 
@@ -347,6 +379,13 @@ public sealed partial class OnlyWingetTable : UserControl
     }
 
 
+
+    private void ResizeColumn(int index, double width, double delta)
+    {
+        Columns[index].Width = new GridLength(TableAccessibility.ResizeColumn(width, delta));
+        Columns[index].IsManuallyResized = true;
+        RecalculateWidths(ActualWidth);
+    }
 
     private Grid CreateGrid()
     {
@@ -450,7 +489,7 @@ public sealed partial class OnlyWingetTable : UserControl
         layoutHelper.CheckBoxWidth = checkboxWidth;
         for (int i = 0; i < Columns.Count; i++)
         {
-            layoutHelper.SetWidth(i, Math.Max(calculatedWidths[i], 90));
+            layoutHelper.SetWidth(i, Math.Max(calculatedWidths[i], TableAccessibility.MinimumColumnWidth));
         }
 
         UpdateHeaderGridWidths();
@@ -745,39 +784,32 @@ public sealed partial class OnlyWingetTable : UserControl
             return;
         }
 
-        if (Rows.SelectedItems.Contains(item))
+        SetItemSelection(item, !Rows.SelectedItems.Contains(item));
+        lastClickedItem = item;
+    }
+
+    internal void SetItemSelection(object item, bool isSelected)
+    {
+        isSyncingSelection = true;
+        try
         {
-            isSyncingSelection = true;
-            try
+            if (!isSelected)
             {
                 Rows.SelectedItems.Remove(item);
             }
-            finally
-            {
-                isSyncingSelection = false;
-            }
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs([item], false));
-            });
-        }
-        else
-        {
-            isSyncingSelection = true;
-            try
+            else if (!Rows.SelectedItems.Contains(item))
             {
                 Rows.SelectedItems.Add(item);
             }
-            finally
-            {
-                isSyncingSelection = false;
-            }
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs([item], true));
-            });
         }
-        lastClickedItem = item;
+        finally
+        {
+            isSyncingSelection = false;
+        }
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            BatchSelectionChanged?.Invoke(this, new OnlyWingetTableBatchSelectionEventArgs([item], isSelected));
+        });
     }
 
     private object GetItemKey(object item) => TableRowKey.Get(item, GetCachedGetter);

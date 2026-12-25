@@ -28,7 +28,7 @@
         </Border>
         <states:StatePresenter x:Name="PageState" Grid.Row="1" />
         <Border Grid.Row="2" Style="{StaticResource ListCardStyle}">
-            <controls:OnlyWingetTable x:Name="WindowsUpdateList" ItemsSource="{x:Bind ViewModel.Updates}" HeaderSelection="{x:Bind presentation:PresentationValues.HeaderSelection(ViewModel.HeaderState), Mode=OneWay}" SelectionLabel="{services:Localize Key=Command_Select_All}" AutomationProperties.AutomationId="WindowsUpdateList" ToggleAllRequested="OnToggleAllWindowsUpdates" BatchSelectionChanged="OnWindowsUpdateBatchSelectionChanged">
+            <controls:OnlyWingetTable x:Name="WindowsUpdateList" ItemsSource="{x:Bind ViewModel.Updates}" HeaderSelection="{x:Bind presentation:PresentationValues.HeaderSelection(ViewModel.HeaderState), Mode=OneWay}" AutomationProperties.AutomationId="WindowsUpdateList" AutomationProperties.Name="{services:Localize Key=Table_WindowsUpdates}" ToggleAllRequested="OnToggleAllWindowsUpdates" BatchSelectionChanged="OnWindowsUpdateBatchSelectionChanged">
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Title}" BindingPath="Title" Width="340" IsPrimary="True" />
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Classification}" BindingPath="Classification" Width="110" />
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_KnowledgeBase}" BindingPath="KnowledgeBaseArticles" Width="110" IsTextSelectable="True" />

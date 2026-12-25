@@ -50,7 +50,7 @@
                         </ComboBox>
                     </Grid>
                 </Border>
-                <ListView x:Name="ActivityList" Grid.Row="1" SelectionMode="None" AutomationProperties.AutomationId="ActivityList"
+                <ListView x:Name="ActivityList" Grid.Row="1" SelectionMode="None" AutomationProperties.AutomationId="ActivityList" AutomationProperties.Name="{services:Localize Key=List_Activity}"
                     ItemsSource="{Binding Source={StaticResource ActivityGroups}}">
                     <ListView.GroupStyle>
                         <GroupStyle>

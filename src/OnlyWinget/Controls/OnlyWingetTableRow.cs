@@ -14,6 +14,7 @@ public sealed class OnlyWingetTableRow : Grid
     private const double DragThreshold = 4;
 
     private bool isInitialized;
+    private CheckBox? selectionCheckBox;
     private TableLayoutHelper? subscribedLayoutHelper;
     private WeakReference<OnlyWingetTable>? cachedParentTableRef;
     private bool cachedIsSelectionEnabled;
@@ -147,7 +148,7 @@ public sealed class OnlyWingetTableRow : Grid
                 MinHeight = 0,
                 Padding = new Thickness(0)
             };
-            AutomationProperties.SetName(checkBox, parentTable.SelectionLabel);
+            selectionCheckBox = checkBox;
 
             var cbBinding = new Binding
             {
@@ -155,6 +156,17 @@ public sealed class OnlyWingetTableRow : Grid
                 Mode = BindingMode.OneWay
             };
             checkBox.SetBinding(CheckBox.IsCheckedProperty, cbBinding);
+            // Only UI Automation and the keyboard can click a box that is not hit testable.
+            checkBox.Click += (_, _) =>
+            {
+                var table = GetParentTable();
+                if (table == null || DataContext == null) return;
+
+                table.SetItemSelection(DataContext, checkBox.IsChecked == true);
+                // The click replaced the binding with a local value. Bind again once the model has the change,
+                // queued before this: the box then shows what the model accepted.
+                DispatcherQueue.TryEnqueue(() => checkBox.SetBinding(CheckBox.IsCheckedProperty, cbBinding));
+            };
             if (!string.IsNullOrEmpty(parentTable.SelectableBindingPath))
             {
                 // Rows that cannot be selected keep a visible but disabled checkbox instead of looking actionable.
@@ -297,6 +309,14 @@ public sealed class OnlyWingetTableRow : Grid
             if (val != null)
             {
                 AutomationProperties.SetName(this, val);
+            }
+
+            if (selectionCheckBox != null)
+            {
+                var cells = parentTable.Columns.SkipWhile(c => c != primaryCol)
+                    .Select(c => parentTable.GetItemPropertyValue(DataContext, c.BindingPath));
+                AutomationProperties.SetName(selectionCheckBox, TableAccessibility.RowSelectionName(
+                    parentTable.RowSelectionLabel, cells, TextResources.Get("Value_Unknown")));
             }
         }
     }

@@ -9,7 +9,7 @@
             <design:OnlyWingetResponsivePanel ItemMinWidth="240" HorizontalSpacing="16" VerticalSpacing="12">
                 <!-- Left Section: Preset Selector and Preset Actions -->
                 <design:OnlyWingetWrapPanel HorizontalSpacing="8" VerticalSpacing="8" VerticalAlignment="Center">
-                    <ComboBox x:Name="PresetSelector" SelectionChanged="OnPresetChanged" AutomationProperties.AutomationId="PresetSelector" Style="{StaticResource FormComboBoxStyle}" Width="160" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="PresetSelector" SelectionChanged="OnPresetChanged" AutomationProperties.AutomationId="PresetSelector" AutomationProperties.Name="{services:Localize Key=Preset_Selector}" Style="{StaticResource FormComboBoxStyle}" Width="160" VerticalAlignment="Center"/>
                     
                     <!-- Add Preset Compact Icon Button -->
                     <Button x:Name="AddPresetBtn" Click="OnOpenEditorClick" ToolTipService.ToolTip="{services:Localize Key=Command_Preset_Add}" AutomationProperties.Name="{services:Localize Key=Command_Preset_Add}" AutomationProperties.AutomationId="AddPresetBtn" VerticalAlignment="Center" Padding="8,6">
@@ -87,7 +87,7 @@
         
         <states:StatePresenter x:Name="PageState" Grid.Row="1"/>
         <Border Grid.Row="2" Style="{StaticResource ListCardStyle}">
-            <controls:OnlyWingetTable x:Name="PackageList" ItemsSource="{x:Bind ViewModel.Packages}" HeaderSelection="{x:Bind presentation:PresentationValues.HeaderSelection(ViewModel.HeaderState), Mode=OneWay}" SelectionLabel="{services:Localize Key=Preset_PackageSelectionLabel}" AutomationProperties.AutomationId="PresetPackageList" ToggleAllRequested="OnToggleAllPackages" BatchSelectionChanged="OnPackageBatchSelectionChanged" PasteRequested="OnPackageListPasteRequested">
+            <controls:OnlyWingetTable x:Name="PackageList" ItemsSource="{x:Bind ViewModel.Packages}" HeaderSelection="{x:Bind presentation:PresentationValues.HeaderSelection(ViewModel.HeaderState), Mode=OneWay}" RowSelectionLabel="{services:Localize Key=Preset_PackageSelectionLabel}" AutomationProperties.AutomationId="PresetPackageList" AutomationProperties.Name="{services:Localize Key=Table_PresetPackages}" ToggleAllRequested="OnToggleAllPackages" BatchSelectionChanged="OnPackageBatchSelectionChanged" PasteRequested="OnPackageListPasteRequested">
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Name}" BindingPath="Name" Width="180" IsPrimary="True" />
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_PackageId}" BindingPath="PackageId" Width="240" IsTextSelectable="True" />
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Source}" BindingPath="Source" Width="120" />

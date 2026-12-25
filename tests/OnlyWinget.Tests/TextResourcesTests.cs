@@ -105,6 +105,38 @@ public sealed class TextResourcesTests
     }
 
     [Theory]
+    [InlineData("en")]
+    [InlineData("it")]
+    public void TablesAndLists_HaveDistinctAccessibleNames(string language)
+    {
+        var uiDirectory = Path.Combine(RepositoryRoot(), "src", "OnlyWinget");
+        var controls = Directory.EnumerateFiles(uiDirectory, "*.xaml", SearchOption.AllDirectories)
+            .SelectMany(path => XDocument.Load(path).Descendants())
+            .Where(element => element.Name.LocalName == "OnlyWingetTable"
+                || (string?)element.Attribute("AutomationProperties.AutomationId") is "ActivityList" or "SourceList" or "PresetSelector")
+            .ToArray();
+        var originalCulture = TextResources.OverrideCulture;
+        try
+        {
+            TextResources.OverrideCulture = CultureInfo.GetCultureInfo(language);
+            var names = controls.Select(element =>
+            {
+                var match = Regex.Match((string?)element.Attribute("AutomationProperties.Name") ?? string.Empty, "Localize Key=([^},]+)");
+                Assert.True(match.Success, $"No localized name: {element.Attribute("AutomationProperties.AutomationId")?.Value}");
+                return TextResources.Get(match.Groups[1].Value);
+            }).ToArray();
+
+            Assert.Equal(8, names.Length);
+            Assert.Distinct(names);
+            foreach (var key in new[] { "Table_SelectRow", "Table_ResizeColumn", "Preset_PackageSelectionLabel" })
+            {
+                Assert.Contains("{0}", TextResources.Get(key));
+            }
+        }
+        finally { TextResources.OverrideCulture = originalCulture; }
+    }
+
+    [Theory]
     [InlineData("en", "included", "every|all")]
     [InlineData("it", "inclusi", "tutti|ogni")]
     public void PresetUninstallTexts_MentionOnlyTheIncludedPackages(string language, string included, string everything)

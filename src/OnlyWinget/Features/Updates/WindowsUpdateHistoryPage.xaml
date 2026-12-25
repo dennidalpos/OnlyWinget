@@ -32,7 +32,7 @@
         </Border>
         <states:StatePresenter x:Name="PageState" Grid.Row="1" />
         <Border Grid.Row="2" Style="{StaticResource ListCardStyle}">
-            <controls:OnlyWingetTable x:Name="HistoryList" SelectableBindingPath="CanSelect" ItemsSource="{x:Bind ViewModel.Rows}" HeaderSelection="{x:Bind presentation:PresentationValues.HeaderSelection(ViewModel.HeaderState), Mode=OneWay}" SelectionLabel="{services:Localize Key=Command_Select_All}" AutomationProperties.AutomationId="WindowsUpdateHistoryList" ToggleAllRequested="OnToggleAll" BatchSelectionChanged="OnBatchSelectionChanged">
+            <controls:OnlyWingetTable x:Name="HistoryList" SelectableBindingPath="CanSelect" ItemsSource="{x:Bind ViewModel.Rows}" HeaderSelection="{x:Bind presentation:PresentationValues.HeaderSelection(ViewModel.HeaderState), Mode=OneWay}" AutomationProperties.AutomationId="WindowsUpdateHistoryList" AutomationProperties.Name="{services:Localize Key=Table_WindowsUpdateHistory}" ToggleAllRequested="OnToggleAll" BatchSelectionChanged="OnBatchSelectionChanged">
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Date}" BindingPath="Date" Width="140" />
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Title}" BindingPath="Title" Width="380" IsPrimary="True" />
                 <controls:OnlyWingetTableColumn Header="{services:Localize Key=Header_Classification}" BindingPath="Classification" Width="110" />

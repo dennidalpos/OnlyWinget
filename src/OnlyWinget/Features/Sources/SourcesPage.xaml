@@ -71,7 +71,7 @@
                                             <SymbolIcon Symbol="Undo" />
                                         </Button>
                                     </design:OnlyWingetWrapPanel>
-                                    <ListView x:Name="SourceList" Grid.Row="1" MinHeight="240" SelectionMode="Single" SelectionChanged="OnSourceSelectionChanged" AutomationProperties.AutomationId="SourceList">
+                                    <ListView x:Name="SourceList" Grid.Row="1" MinHeight="240" SelectionMode="Single" SelectionChanged="OnSourceSelectionChanged" AutomationProperties.AutomationId="SourceList" AutomationProperties.Name="{services:Localize Key=List_Sources}">
                                         <ListView.ItemContainerStyle>
                                             <Style TargetType="ListViewItem" BasedOn="{StaticResource ListRowContainerStyle}">
                                                 <Setter Property="Padding" Value="0,8" />
