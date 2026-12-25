@@ -298,7 +298,10 @@ public sealed partial class OnlyWingetTable : UserControl
                 }
                 else
                 {
-                    columnButtons[Math.Clamp(buttonIndex + direction, 0, columnButtons.Length - 1)].Focus(FocusState.Keyboard);
+                    var target = columnButtons[Math.Clamp(buttonIndex + direction, 0, columnButtons.Length - 1)];
+                    // A control that is not a tab stop refuses the focus.
+                    target.IsTabStop = true;
+                    target.Focus(FocusState.Keyboard);
                 }
                 // Left unhandled, the list would move the focus as well.
                 args.Handled = true;
