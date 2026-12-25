@@ -18,9 +18,9 @@ public sealed partial class OnlyWingetApplication
                     await EnsureOfficialSourcesConfiguredAsync(cancellationToken).ConfigureAwait(false);
                     var outcome = await sourceService.ListSourcesAsync(cancellationToken).ConfigureAwait(false);
                     ApplySourceOutcome(outcome, updateRows: true);
-                    AddActivity(ActivityCategory.Sources, ActivitySeverity.Information, "Sources refreshed", $"{ReadState(() => sources.Count)} source(s).");
+                    AddActivity(ActivityCategory.Sources, ActivitySeverity.Information, UserText("Activity_SourcesRefreshed", "Sources refreshed"), FormatUserText("Activity_SourceCount", "{0} source(s).", ReadState(() => sources.Count)));
                 },
-                "Unable to refresh winget sources.")
+                UserText("Error_SourcesRefreshFailed", "Unable to refresh winget sources."))
             .ConfigureAwait(false);
     }
 
@@ -28,8 +28,8 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunSourceMutationAsync(
                 token => sourceService.UpdateSourcesAsync(token),
-                "Sources updated",
-                "winget source update completed.",
+                UserText("Activity_SourcesUpdated", "Sources updated"),
+                UserText("Activity_SourcesUpdateCompleted", "winget source update completed."),
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -46,7 +46,7 @@ public sealed partial class OnlyWingetApplication
                     WingetInputValidator.Validate(argument, nameof(argument));
                     return sourceService.AddSourceAsync(name, argument, token);
                 },
-                "Source added",
+                UserText("Activity_SourceAdded", "Source added"),
                 name,
                 cancellationToken,
                 requiresElevation: true)
@@ -61,7 +61,7 @@ public sealed partial class OnlyWingetApplication
                     WingetInputValidator.Validate(name, nameof(name));
                     return sourceService.RemoveSourceAsync(name, token);
                 },
-                "Source removed",
+                UserText("Activity_SourceRemoved", "Source removed"),
                 name,
                 cancellationToken,
                 requiresElevation: true)
@@ -72,8 +72,8 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunSourceMutationAsync(
                 token => sourceService.ResetSourcesAsync(token),
-                "Sources reset",
-                "winget sources reset to defaults.",
+                UserText("Activity_SourcesReset", "Sources reset"),
+                UserText("Activity_SourcesResetCompleted", "winget sources reset to defaults."),
                 cancellationToken,
                 requiresElevation: true,
                 resetPreferences: true)
@@ -94,7 +94,7 @@ public sealed partial class OnlyWingetApplication
                     RequireWinget();
                     if (!ReadState(() => sources.Any(source => string.Equals(source.Name, name, StringComparison.OrdinalIgnoreCase))))
                     {
-                        throw new InvalidOperationException("The winget source was not found.");
+                        throw new InvalidOperationException(UserText("Error_SourceNotFound", "The winget source was not found."));
                     }
 
                     var updatedDisabledSources = ReadState(() => new HashSet<string>(disabledSources, StringComparer.OrdinalIgnoreCase));
@@ -117,9 +117,9 @@ public sealed partial class OnlyWingetApplication
                         disabledSources.UnionWith(updatedDisabledSources);
                         ApplySourcePreferences();
                     });
-                    AddActivity(ActivityCategory.Sources, ActivitySeverity.Information, "Source preference changed", $"{name}: {(isEnabled ? "enabled" : "disabled")}");
+                    AddActivity(ActivityCategory.Sources, ActivitySeverity.Information, UserText("Activity_SourcePreferenceChanged", "Source preference changed"), isEnabled ? FormatUserText("Activity_SourceEnabled", "{0}: enabled", name) : FormatUserText("Activity_SourceDisabled", "{0}: disabled", name));
                 },
-                "Unable to save the source preference.")
+                UserText("Error_SourcePreferenceSaveFailed", "Unable to save the source preference."))
             .ConfigureAwait(false);
     }
 
@@ -155,7 +155,7 @@ public sealed partial class OnlyWingetApplication
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                     {
-                        throw new InvalidOperationException($"Sources changed, but preferences could not be saved. {exception.Message}", exception);
+                        throw new InvalidOperationException(FormatUserText("Error_SourcePreferencesNotSaved", "Sources changed, but preferences could not be saved. {0}", exception.Message), exception);
                     }
                     UpdateState(() =>
                     {
@@ -166,7 +166,7 @@ public sealed partial class OnlyWingetApplication
                     });
                     AddActivity(ActivityCategory.Sources, ActivitySeverity.Success, title, message);
                 },
-                "Unable to manage winget sources.")
+                UserText("Error_SourcesManageFailed", "Unable to manage winget sources."))
             .ConfigureAwait(false);
     }
 
@@ -201,7 +201,7 @@ public sealed partial class OnlyWingetApplication
     {
         if (ReadState(() => capabilities.IsElevated) != true)
         {
-            throw new InvalidOperationException("Restart OnlyWinget as administrator to add, remove or reset winget sources.");
+            throw new InvalidOperationException(UserText("Error_SourcesRequireAdministrator", "Restart OnlyWinget as administrator to add, remove or reset winget sources."));
         }
     }
 
@@ -243,15 +243,15 @@ public sealed partial class OnlyWingetApplication
             string.Equals(existing.Name, source.Name, StringComparison.OrdinalIgnoreCase))).ToArray();
         if (missing.Length > 0 && currentCapabilities.IsElevated != true)
         {
-            AddActivity(ActivityCategory.Sources, ActivitySeverity.Warning, "Default source configuration requires administrator privileges",
-                "Restart OnlyWinget as administrator to add missing default sources. Existing sources remain available.");
+            AddActivity(ActivityCategory.Sources, ActivitySeverity.Warning, UserText("Activity_DefaultSourcesRequireAdministrator", "Default source configuration requires administrator privileges"),
+                UserText("Activity_DefaultSourcesRestart", "Restart OnlyWinget as administrator to add missing default sources. Existing sources remain available."));
             return;
         }
         foreach (var source in missing)
         {
             var outcome = await sourceService.AddSourceAsync(source.Name, source.Url, cancellationToken).ConfigureAwait(false);
             ApplySourceOutcome(outcome, updateRows: false);
-            AddActivity(ActivityCategory.Sources, ActivitySeverity.Information, "Source added", $"{source.Name}: {source.Url}");
+            AddActivity(ActivityCategory.Sources, ActivitySeverity.Information, UserText("Activity_SourceAdded", "Source added"), $"{source.Name}: {source.Url}");
         }
         await sourcePreferences.SaveAsync(
             ReadState(() => new SourcePreferences(disabledSources.ToArray(), DefaultSourcesConfigured: true)),

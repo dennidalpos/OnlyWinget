@@ -24,7 +24,7 @@ public sealed class FileAndProcessSafetyTests
     {
         var service = new ShutdownRestartService { StartProcess = _ => throw new IOException("Unexpected launch") };
         var token = new CancellationToken(true);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ScheduleRestartAsync(TimeSpan.Zero, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ScheduleRestartAsync(TimeSpan.Zero, "Test", token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CancelRestartAsync(token));
     }
 

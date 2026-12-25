@@ -92,7 +92,7 @@ public sealed partial class DashboardViewModel : FeatureViewModel
         Metrics[5].CardStyleKey = "ActivityMetricCardStyle";
 
         Metrics[0].Label = TextResources.Get("Dashboard_Cpu");
-        Metrics[0].Value = $"{pcMetrics.CpuUsagePercent:F1}%";
+        Metrics[0].Value = string.Create(TextResources.FormatCulture, $"{pcMetrics.CpuUsagePercent:F1}%");
 
         Metrics[1].Label = TextResources.Get("Dashboard_Ram");
         Metrics[1].Value = TextResources.FormatRam(pcMetrics);

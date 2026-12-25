@@ -316,12 +316,12 @@ public static class PresentationStateMapper
             error);
     }
 
-    public static ActivityPresentationState ToActivityState(OnlyWingetState state)
+    public static ActivityPresentationState ToActivityState(OnlyWingetState state, global::System.Globalization.CultureInfo? culture = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         return new ActivityPresentationState(
             state.Activity
-                .Select(entry => new ActivityRow(entry.Timestamp, entry.Timestamp.ToLocalTime().ToString("g", global::System.Globalization.CultureInfo.CurrentCulture), entry.Severity, entry.Title, entry.Message, entry.Category))
+                .Select(entry => new ActivityRow(entry.Timestamp, entry.Timestamp.ToLocalTime().ToString("g", culture ?? global::System.Globalization.CultureInfo.CurrentCulture), entry.Severity, entry.Title, entry.Message, entry.Category))
                 .OrderByDescending(row => row.Timestamp)
                 .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),

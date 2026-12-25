@@ -49,11 +49,11 @@ public sealed class ShutdownRestartService(ILogger<ShutdownRestartService>? logg
         return false;
     }
 
-    public Task<bool> ScheduleRestartAsync(TimeSpan delay, CancellationToken cancellationToken)
+    public Task<bool> ScheduleRestartAsync(TimeSpan delay, string reason, CancellationToken cancellationToken)
     {
         var seconds = (int)Math.Clamp(delay.TotalSeconds, 0, 3600);
         return RunShutdownAsync(
-            ["/r", "/t", seconds.ToString(global::System.Globalization.CultureInfo.InvariantCulture), "/c", "OnlyWinget: restarting to finish Windows updates"],
+            ["/r", "/t", seconds.ToString(global::System.Globalization.CultureInfo.InvariantCulture), "/c", reason],
             cancellationToken);
     }
 

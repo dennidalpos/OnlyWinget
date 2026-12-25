@@ -42,7 +42,7 @@ public sealed partial class OnlyWingetApplication
                             .Select(entry => new WindowsUpdateIdentity(entry.UpdateId!, 0)));
                     });
                 },
-                "Unable to read the Windows Update history.")
+                UserText("Error_WindowsHistoryUnreadable", "Unable to read the Windows Update history."))
             .ConfigureAwait(false);
     }
 
@@ -91,7 +91,7 @@ public sealed partial class OnlyWingetApplication
                     ReportManagementResults(outcome.Rows, hidden ? UserText("Activity_WindowsUpdateHidden", "Windows update hidden") : UserText("Activity_WindowsUpdateShown", "Windows update shown"));
                     ThrowIfAnyFailed(outcome.Rows);
                 },
-                hidden ? "Unable to hide the selected Windows updates." : "Unable to show the selected Windows updates.")
+                hidden ? UserText("Error_WindowsHideFailed", "Unable to hide the selected Windows updates.") : UserText("Error_WindowsShowFailed", "Unable to show the selected Windows updates."))
             .ConfigureAwait(false);
     }
 
@@ -137,7 +137,7 @@ public sealed partial class OnlyWingetApplication
                     RefreshRestartPending();
                     ThrowIfAnyFailed(outcome.Rows);
                 },
-                "Unable to uninstall the selected Windows updates.")
+                UserText("Error_WindowsUninstallSelectedFailed", "Unable to uninstall the selected Windows updates."))
             .ConfigureAwait(false);
     }
 
@@ -159,7 +159,8 @@ public sealed partial class OnlyWingetApplication
         }
 
         var rejected = UserText("Error_RestartRejected", "Windows did not accept the restart request.");
-        var scheduled = await restartService.ScheduleRestartAsync(delay, cancellationToken).ConfigureAwait(false);
+        var scheduled = await restartService.ScheduleRestartAsync(
+            delay, UserText("Restart_Reason", "OnlyWinget: restarting to finish Windows updates"), cancellationToken).ConfigureAwait(false);
         AddActivity(
             ActivityCategory.WindowsUpdate, scheduled ? ActivitySeverity.Warning : ActivitySeverity.Error,
             scheduled ? UserText("Activity_RestartScheduled", "Restart scheduled") : UserText("Activity_RestartFailed", "Restart failed"),
@@ -200,16 +201,16 @@ public sealed partial class OnlyWingetApplication
             AddActivity(
                 ActivityCategory.WindowsUpdate, row.Succeeded ? ActivitySeverity.Success : ActivitySeverity.Error,
                 row.Succeeded ? successTitle : row.Title,
-                row.Succeeded ? row.Title : $"{row.Message} (Result Code: {row.ResultCode})");
+                row.Succeeded ? row.Title : DescribeWindowsFailure(row));
         }
     }
 
-    private static void ThrowIfAnyFailed(IReadOnlyList<WindowsUpdateInstallResult> rows)
+    private void ThrowIfAnyFailed(IReadOnlyList<WindowsUpdateInstallResult> rows)
     {
         var failed = rows.Where(row => !row.Succeeded).ToArray();
         if (failed.Length > 0)
         {
-            throw new InvalidOperationException($"One or more Windows updates failed: {string.Join(", ", failed.Select(row => row.Title))}");
+            throw new InvalidOperationException(FormatUserText("Error_WindowsUpdatesFailedFor", "One or more Windows updates failed: {0}", string.Join(", ", failed.Select(row => row.Title))));
         }
     }
 }

@@ -94,7 +94,7 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
                 {
                     var key = row.Status.Substring(0, spaceIndex);
                     var suffix = row.Status.Substring(spaceIndex);
-                    statusText = TextResources.Get(key) + suffix;
+                    statusText = TextResources.Get(key) + TextResources.TranslateMessage(suffix);
                 }
                 else
                 {
@@ -109,7 +109,7 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
         return new(
             row.UpdateId,
             row.RevisionNumber,
-            row.RevisionNumber.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            row.RevisionNumber.ToString(TextResources.FormatCulture),
             row.Title,
             Empty(row.KnowledgeBaseArticles),
             Empty(row.Severity),
@@ -130,8 +130,8 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
         const double megabyte = 1024d * 1024d;
         const double gigabyte = megabyte * 1024d;
         return bytes >= gigabyte
-            ? $"{bytes / gigabyte:0.##} GB"
-            : $"{bytes / megabyte:0.##} MB";
+            ? string.Create(TextResources.FormatCulture, $"{bytes / gigabyte:0.##} GB")
+            : string.Create(TextResources.FormatCulture, $"{bytes / megabyte:0.##} MB");
     }
 
     private static string Key(WindowsUpdateDisplayRow row) => $"{row.UpdateId.ToUpperInvariant()}|{row.RevisionNumber}";

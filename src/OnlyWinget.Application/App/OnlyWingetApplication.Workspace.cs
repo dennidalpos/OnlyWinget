@@ -25,9 +25,9 @@ public sealed partial class OnlyWingetApplication
                         defaultSourcesConfigured = preferences.DefaultSourcesConfigured;
                         RefreshPresetSelection();
                     });
-                    AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Workspace loaded", "Workspace state is ready.");
+                    AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_WorkspaceLoaded", "Workspace loaded"), UserText("Activity_WorkspaceReady", "Workspace state is ready."));
                 },
-                "Unable to load workspace.")
+                UserText("Error_WorkspaceLoadFailed", "Unable to load workspace."))
             .ConfigureAwait(false);
     }
 
@@ -53,9 +53,9 @@ public sealed partial class OnlyWingetApplication
                     {
                         throw new InvalidOperationException(UserText("Error_WorkspaceWriteConflict", exception.Message), exception);
                     }
-                    AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Workspace saved", "Workspace state was saved.");
+                    AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_WorkspaceSaved", "Workspace saved"), UserText("Activity_WorkspaceStateSaved", "Workspace state was saved."));
                 },
-                "Unable to save workspace.", waitForTurn: true, errorPage: AppPage.Home)
+                UserText("Error_WorkspaceSaveFailed", "Unable to save workspace."), waitForTurn: true, errorPage: AppPage.Home)
             .ConfigureAwait(false);
     }
 
@@ -71,10 +71,10 @@ public sealed partial class OnlyWingetApplication
                     UpdateState(() => capabilities = current);
                     AddActivity(
                         ActivityCategory.System, current.CanUseWinget ? ActivitySeverity.Success : ActivitySeverity.Error,
-                        "System capabilities checked",
-                        current.CanUseWinget ? "winget is available." : current.WingetUnavailableMessage);
+                        UserText("Activity_CapabilitiesChecked", "System capabilities checked"),
+                        current.CanUseWinget ? UserText("Activity_WingetAvailable", "winget is available.") : current.WingetUnavailableMessage);
                 },
-                "Unable to check system capabilities.")
+                UserText("Error_CapabilitiesFailed", "Unable to check system capabilities."))
             .ConfigureAwait(false);
     }
 
@@ -84,12 +84,12 @@ public sealed partial class OnlyWingetApplication
             var preset = new Preset(name, []);
             if (FindPreset(preset.Name) is not null)
             {
-                throw new InvalidOperationException("A preset with the same name already exists.");
+                throw new InvalidOperationException(UserText("Error_PresetNameExists", "A preset with the same name already exists."));
             }
 
             workspace = NormalizeWorkspace(new WorkspaceState([.. workspace.Presets, preset], preset.Name));
             RefreshPresetSelection();
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Preset added", preset.Name);
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PresetAdded", "Preset added"), preset.Name);
         }, requiresIdle: true);
 
     public ApplicationActionResult RenameActivePreset(string name) =>
@@ -100,11 +100,11 @@ public sealed partial class OnlyWingetApplication
             if (!string.Equals(active.Name, renamed.Name, StringComparison.OrdinalIgnoreCase) &&
                 FindPreset(renamed.Name) is not null)
             {
-                throw new InvalidOperationException("A preset with the same name already exists.");
+                throw new InvalidOperationException(UserText("Error_PresetNameExists", "A preset with the same name already exists."));
             }
 
             ReplacePreset(active.Name, renamed, renamed.Name);
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Preset renamed", $"{active.Name} -> {renamed.Name}");
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PresetRenamed", "Preset renamed"), $"{active.Name} -> {renamed.Name}");
         }, requiresIdle: true);
 
     public ApplicationActionResult RemoveActivePreset() =>
@@ -117,13 +117,13 @@ public sealed partial class OnlyWingetApplication
 
             workspace = NormalizeWorkspace(new WorkspaceState(remaining, remaining.FirstOrDefault()?.Name));
             RefreshPresetSelection();
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Preset removed", active.Name);
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PresetRemoved", "Preset removed"), active.Name);
         }, requiresIdle: true);
 
     public ApplicationActionResult SetActivePreset(string name) =>
         Run(AppPage.Presets, () =>
         {
-            var preset = FindPreset(name) ?? throw new InvalidOperationException("Preset was not found.");
+            var preset = FindPreset(name) ?? throw new InvalidOperationException(UserText("Error_PresetNotFound", "Preset was not found."));
             workspace = new WorkspaceState(workspace.Presets, preset.Name);
             RefreshPresetSelection();
         }, requiresIdle: true);
@@ -138,12 +138,12 @@ public sealed partial class OnlyWingetApplication
             var active = RequireActivePreset();
             if (active.Packages.Contains(validated.Package))
             {
-                throw new InvalidOperationException("Package is already in the active preset.");
+                throw new InvalidOperationException(UserText("Error_PackageAlreadyInPreset", "Package is already in the active preset."));
             }
 
             ReplacePreset(active.Name, new Preset(active.Name, [.. active.Packages, validated.Package]), active.Name);
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Package added", validated.Package.Id);
-        }, "Unable to validate the package.").ConfigureAwait(false);
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PackageAdded", "Package added"), validated.Package.Id);
+        }, UserText("Error_PackageValidationFailed", "Unable to validate the package.")).ConfigureAwait(false);
 
     public async Task<ApplicationActionResult> ReplacePackageInActivePresetAsync(
         PackageIdentity current,
@@ -157,12 +157,12 @@ public sealed partial class OnlyWingetApplication
             var active = RequireActivePreset();
             if (!active.Packages.Contains(current))
             {
-                throw new InvalidOperationException("Package was not found in the active preset.");
+                throw new InvalidOperationException(UserText("Error_PackageNotInPreset", "Package was not found in the active preset."));
             }
 
             if (current != validated.Package && active.Packages.Contains(validated.Package))
             {
-                throw new InvalidOperationException("Package is already in the active preset.");
+                throw new InvalidOperationException(UserText("Error_PackageAlreadyInPreset", "Package is already in the active preset."));
             }
 
             var packages = active.Packages
@@ -174,8 +174,8 @@ public sealed partial class OnlyWingetApplication
                 ReplacePreset(active.Name, new Preset(active.Name, packages), active.Name);
                 presetInstallSelection.SetSelected(validated.Package, wasIncluded);
             });
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Package updated", validated.Package.Id);
-        }, "Unable to validate the package.").ConfigureAwait(false);
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PackageUpdated", "Package updated"), validated.Package.Id);
+        }, UserText("Error_PackageValidationFailed", "Unable to validate the package.")).ConfigureAwait(false);
 
     public ApplicationActionResult RemoveSelectedPackagesFromActivePreset() =>
         Run(AppPage.Presets, () =>
@@ -184,14 +184,14 @@ public sealed partial class OnlyWingetApplication
             var selected = presetInstallSelection.Selected.ToArray();
             if (selected.Length == 0)
             {
-                throw new InvalidOperationException("Select at least one package to remove.");
+                throw new InvalidOperationException(UserText("Error_SelectPackagesToRemove", "Select at least one package to remove."));
             }
 
             var packages = active.Packages
                 .Where(package => !selected.Contains(package))
                 .ToArray();
             ReplacePreset(active.Name, new Preset(active.Name, packages), active.Name);
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Packages removed", selected.Length.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PackagesRemoved", "Packages removed"), selected.Length.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
         }, requiresIdle: true);
 
     public ApplicationActionResult TogglePresetPackageInclusion(PackageIdentity package) => ToggleSelection(AppPage.Presets, presetInstallSelection, package);
@@ -240,16 +240,16 @@ public sealed partial class OnlyWingetApplication
 
             if (errors.Count > 0)
             {
-                throw new InvalidOperationException($"No packages were added because validation failed:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+                throw new InvalidOperationException(UserText("Error_PasteRejected", "No packages were added because validation failed:") + $"{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             if (addedCount > 0)
             {
                 ReplacePreset(active.Name, new Preset(active.Name, updatedPackages), active.Name);
-                AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Packages pasted", $"{addedCount} package(s) added.");
+                AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PackagesPasted", "Packages pasted"), FormatUserText("Activity_PackagesAddedCount", "{0} package(s) added.", addedCount));
             }
-        }, "Unable to validate pasted packages.").ConfigureAwait(false);
+        }, UserText("Error_PasteValidationFailed", "Unable to validate pasted packages.")).ConfigureAwait(false);
 
     public string ExportActivePreset()
     {
@@ -263,7 +263,7 @@ public sealed partial class OnlyWingetApplication
             var preset = presetDocuments.Import(json);
             if (FindPreset(preset.Name) is not null)
             {
-                throw new InvalidOperationException("A preset with the same name already exists.");
+                throw new InvalidOperationException(UserText("Error_PresetNameExists", "A preset with the same name already exists."));
             }
 
             var validatedPackages = new List<PackageIdentity>();
@@ -279,8 +279,8 @@ public sealed partial class OnlyWingetApplication
                 workspace = NormalizeWorkspace(new WorkspaceState([.. workspace.Presets, validatedPreset], validatedPreset.Name));
                 RefreshPresetSelection();
             });
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Preset imported", validatedPreset.Name);
-        }, "Unable to import and validate the preset.").ConfigureAwait(false);
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, UserText("Activity_PresetImported", "Preset imported"), validatedPreset.Name);
+        }, UserText("Error_PresetImportFailed", "Unable to import and validate the preset.")).ConfigureAwait(false);
 
     private Preset? ActivePreset => ReadState(() =>
         workspace.ActivePresetName is null
@@ -288,7 +288,7 @@ public sealed partial class OnlyWingetApplication
             : FindPreset(workspace.ActivePresetName) ?? workspace.Presets.FirstOrDefault());
 
     private Preset RequireActivePreset() =>
-        ActivePreset ?? throw new InvalidOperationException("Create or select a preset first.");
+        ActivePreset ?? throw new InvalidOperationException(UserText("Error_PresetRequired", "Create or select a preset first."));
 
     private Preset EnsureActivePreset()
     {
@@ -302,7 +302,7 @@ public sealed partial class OnlyWingetApplication
             var preset = new Preset("Default", []);
             workspace = NormalizeWorkspace(new WorkspaceState([preset], preset.Name));
             RefreshPresetSelection();
-            AddActivity(ActivityCategory.Presets, ActivitySeverity.Information, "Preset created", preset.Name);
+            AddActivity(ActivityCategory.Presets, ActivitySeverity.Information, UserText("Activity_PresetCreated", "Preset created"), preset.Name);
             return preset;
         }
     }

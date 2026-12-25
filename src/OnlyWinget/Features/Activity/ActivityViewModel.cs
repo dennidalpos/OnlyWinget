@@ -57,7 +57,7 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
 
     protected override void Refresh()
     {
-        var state = PresentationStateMapper.ToActivityState(Workflow.State);
+        var state = PresentationStateMapper.ToActivityState(Workflow.State, TextResources.FormatCulture);
         allEntries = state.Entries;
         error = state.Error;
         Commands = state.Commands;
@@ -74,7 +74,7 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
         var days = matchingEntries
             .GroupBy(entry => entry.Timestamp.ToLocalTime().Date)
             .OrderByDescending(group => group.Key)
-            .Select(group => new ActivityDay(group.Key.ToString("D", TextResources.OverrideCulture ?? global::System.Globalization.CultureInfo.CurrentCulture), group.ToArray()))
+            .Select(group => new ActivityDay(group.Key.ToString("D", TextResources.FormatCulture), group.ToArray()))
             .ToArray();
         // Replacing equal content would lose the scroll position and the selected text.
         if (!Days.SequenceEqual(days)) Days.ReplaceWith(days);

@@ -20,7 +20,7 @@ public sealed partial class OnlyWingetApplication
                     var enabledSources = GetEnabledSourceNames();
                     if (enabledSources.Count == 0)
                     {
-                        throw new InvalidOperationException("Enable at least one winget source before searching.");
+                        throw new InvalidOperationException(UserText("Error_EnableSourceForSearch", "Enable at least one winget source before searching."));
                     }
 
                     var outcomes = await Task.WhenAll(enabledSources.Select(async source =>
@@ -54,12 +54,12 @@ public sealed partial class OnlyWingetApplication
                         searchResults.AddRange(distinctResults);
                         searchSelection.ReplaceAvailable(distinctResults.Select(result => result.Package));
                     });
-                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, "Search completed", $"{distinctResults.Length} result(s).");
+                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, UserText("Activity_SearchCompleted", "Search completed"), FormatUserText("Activity_ResultCount", "{0} result(s).", distinctResults.Length));
                     if (sourceErrors.Length > 0)
                     {
                         AddActivity(
                             ActivityCategory.Packages, ActivitySeverity.Warning,
-                            "Some sources could not be searched",
+                            UserText("Activity_SourcesNotSearched", "Some sources could not be searched"),
                             string.Join(Environment.NewLine, sourceErrors));
                     }
 
@@ -67,11 +67,11 @@ public sealed partial class OnlyWingetApplication
                     {
                         AddActivity(
                             ActivityCategory.Packages, ActivitySeverity.Warning,
-                            "Some package publishers could not be resolved",
-                            $"{metadataFailureCount} package(s).");
+                            UserText("Activity_PublishersUnresolved", "Some package publishers could not be resolved"),
+                            FormatUserText("Activity_PackageCount", "{0} package(s).", metadataFailureCount));
                     }
                 },
-                "Unable to search packages.")
+                UserText("Error_SearchFailed", "Unable to search packages."))
             .ConfigureAwait(false);
     }
 
@@ -110,9 +110,9 @@ public sealed partial class OnlyWingetApplication
                     }
 
                     ReplacePreset(active.Name, new Preset(active.Name, packages), active.Name);
-                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Success, "Search packages added", $"{added} package(s).");
+                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Success, UserText("Activity_SearchPackagesAdded", "Search packages added"), FormatUserText("Activity_PackageCount", "{0} package(s).", added));
                 },
-                "Unable to add selected packages.")
+                UserText("Error_AddSelectedFailed", "Unable to add selected packages."))
             .ConfigureAwait(false);
     }
 
@@ -124,11 +124,11 @@ public sealed partial class OnlyWingetApplication
         var selected = ReadState(() => searchSelection.Selected.ToArray());
         if (selected.Length == 0)
         {
-            return ApplicationActionResult.Failure("Select at least one package to install.");
+            return ApplicationActionResult.Failure(UserText("Error_SelectPackagesToInstall", "Select at least one package to install."));
         }
 
         var selections = selected.Select(p => new PackageSelection(p, PackageAction.Install)).ToArray();
-        var plan = new OperationPlan("Direct Search Install", selections);
+        var plan = new OperationPlan(UserText("Plan_SearchInstall", "Direct Search Install"), selections);
         return await ExecutePlanAsync(plan, AppPage.Search, callerCancellationToken, progress).ConfigureAwait(false);
     }
 
@@ -152,9 +152,9 @@ public sealed partial class OnlyWingetApplication
                     {
                         count = packageMetadata.Count;
                     }
-                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, "Package metadata refreshed", $"{count} package(s).");
+                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, UserText("Activity_MetadataRefreshed", "Package metadata refreshed"), FormatUserText("Activity_PackageCount", "{0} package(s).", count));
                 },
-                "Unable to refresh package metadata.")
+                UserText("Error_MetadataRefreshFailed", "Unable to refresh package metadata."))
             .ConfigureAwait(false);
     }
 
@@ -173,20 +173,20 @@ public sealed partial class OnlyWingetApplication
         var enabledSources = GetEnabledSourceNames();
         if (enabledSources.Count == 0)
         {
-            throw new InvalidOperationException("Enable at least one winget source before adding packages.");
+            throw new InvalidOperationException(UserText("Error_EnableSourceForAdd", "Enable at least one winget source before adding packages."));
         }
 
         if (package.Source is { } requestedSource)
         {
             if (!enabledSources.Contains(requestedSource, StringComparer.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"Source '{requestedSource}' is disabled or unavailable.");
+                throw new InvalidOperationException(FormatUserText("Error_SourceDisabled", "Source '{0}' is disabled or unavailable.", requestedSource));
             }
 
             var resolution = await packageResolver.ResolveAsync(package, cancellationToken).ConfigureAwait(false);
             if (!resolution.IsResolved)
             {
-                throw new InvalidOperationException(resolution.Error?.Message ?? $"Package '{package.Id}' was not found in source '{requestedSource}'.");
+                throw new InvalidOperationException(resolution.Error?.Message ?? FormatUserText("Error_PackageNotInSource", "Package '{0}' was not found in source '{1}'.", package.Id, requestedSource));
             }
 
             UpdateState(() =>
@@ -224,12 +224,12 @@ public sealed partial class OnlyWingetApplication
 
         if (matches.Count == 0)
         {
-            throw new InvalidOperationException($"Package '{package.Id}' was not found in any enabled source.");
+            throw new InvalidOperationException(FormatUserText("Error_PackageNotInSources", "Package '{0}' was not found in any enabled source.", package.Id));
         }
 
         if (matches.Count > 1)
         {
-            throw new InvalidOperationException($"Package '{package.Id}' exists in multiple enabled sources. Specify a source.");
+            throw new InvalidOperationException(FormatUserText("Error_PackageInMultipleSources", "Package '{0}' exists in multiple enabled sources. Specify a source.", package.Id));
         }
 
         var match = matches[0];

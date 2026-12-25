@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\OnlyWinget\Presentation\FeatureState.cs" Link="Presentation\FeatureState.cs" />
     <Compile Include="..\..\src\OnlyWinget\TextResources.cs" Link="Presentation\TextResources.cs" />
     <Compile Include="..\..\src\OnlyWinget\Controls\TableAccessibility.cs" Link="Controls\TableAccessibility.cs" />
     <Compile Include="..\..\src\OnlyWinget\Controls\TableRangeSelection.cs" Link="Controls\TableRangeSelection.cs" />

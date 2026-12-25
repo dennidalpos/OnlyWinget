@@ -5,7 +5,6 @@ using OnlyWinget.Application.WindowsUpdate;
 using OnlyWinget.Domain.Selection;
 using OnlyWinget.Presentation;
 using System.Collections.ObjectModel;
-using System.Globalization;
 
 namespace OnlyWinget.Features.Updates;
 
@@ -83,7 +82,7 @@ public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatc
         Commands = state.Commands.ToDictionary(command => command.Id);
         HeaderState = state.HeaderState;
         IsBusy = state.IsLoading || state.IsManaging;
-        Summary = string.Format(CultureInfo.CurrentCulture, TextResources.Get("History_Summary"), visible.Length);
+        Summary = string.Format(TextResources.FormatCulture, TextResources.Get("History_Summary"), visible.Length);
         PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWindowsUpdate, Workflow.State.Capabilities.WindowsUpdateUnavailableMessage)
             ?? (state.Rows.Count == 0 && !IsBusy
                 ? FeatureState.Empty(TextResources.Get("Empty_WindowsUpdateHistory"))
@@ -98,7 +97,7 @@ public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatc
             : TextResources.Get($"History_Result_{row.Result}");
         return new WindowsUpdateHistoryDisplayRow(
             row.UpdateId,
-            row.Date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
+            row.Date.ToLocalTime().ToString("g", TextResources.FormatCulture),
             row.Title,
             string.IsNullOrEmpty(row.KnowledgeBase) ? "-" : row.KnowledgeBase,
             TextResources.Get(row.ClassificationKey),

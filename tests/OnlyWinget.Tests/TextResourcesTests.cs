@@ -1,5 +1,6 @@
 using System.Reflection;
 using OnlyWinget.Application.System;
+using OnlyWinget.Presentation;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -176,6 +177,173 @@ public sealed class TextResourcesTests
         }
         finally { TextResources.OverrideCulture = originalCulture; }
     }
+
+    [Fact]
+    public void ApplicationTexts_ExistInBothLanguagesWithTheSamePlaceholders()
+    {
+        var calls = SourceFiles("OnlyWinget.Application")
+            .SelectMany(source => Regex.Matches(source, """(?:UserText|Localize)\(\s*"(?<key>\w+)",\s*(?:"(?<text>(?:[^"\\]|\\.)*)")?""")).ToArray();
+        Assert.True(calls.Length > 150, $"Only {calls.Length} texts found.");
+
+        var resources = ResourcesByLanguage(calls.Select(call => call.Groups["key"].Value));
+        foreach (var call in calls)
+        {
+            var key = call.Groups["key"].Value;
+            Assert.All(resources, texts => Assert.NotEqual(key, texts[key]));
+            if (call.Groups["text"].Success)
+            {
+                Assert.Equal(Placeholders(call.Groups["text"].Value), Placeholders(resources[0][key]));
+            }
+        }
+    }
+
+    [Fact]
+    public void ApplicationErrorsAndActivity_HaveNoFixedText()
+    {
+        // Errors, activity titles and messages, and the texts passed to the guarded operations on a line of their own.
+        var fixedTexts = SourceFiles(Path.Combine("OnlyWinget.Application", "App"))
+            .Select(source => Regex.Replace(source, """UserText\("\w+",\s*"[^"]+["]""", "UserText("))
+            .SelectMany(source => Regex.Matches(source,
+                """(?:Exception|Failure|Fail)\(\$?"[^"]+"|ActivitySeverity\.\w+,\s*\$?"[^"]+"|^ +(?:\}, )?\$?"[A-Z][a-z]+ [^"]+"[,)]""", RegexOptions.Multiline))
+            .Select(match => match.Value.Trim())
+            // The output of a skipped package: the logs keep it, the activity shows it translated.
+            .Where(text => !text.StartsWith("$\"Package is already", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Empty(fixedTexts);
+    }
+
+    [Fact]
+    public void Dictionaries_UseTheSamePlaceholdersInBothLanguages()
+    {
+        var source = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "OnlyWinget", "TextResources.cs"));
+        var keys = Regex.Matches(source, "\\[\"([^\"]+)\"\\]\\s*=").Select(match => match.Groups[1].Value).ToArray();
+        var resources = ResourcesByLanguage(keys);
+        Assert.All(keys, key => Assert.Equal(Placeholders(resources[0][key]), Placeholders(resources[1][key])));
+    }
+
+    [Fact]
+    public void Xaml_HasNoFixedTextForTheUser()
+    {
+        // The product name, a separator, the names of the languages in their own language and plain digits.
+        string[] allowed = ["OnlyWinget", "·", "English", "Italiano", "0", "1", "2", "3"];
+        string[] attributes = ["Text", "Content", "Header", "Title", "Subtitle", "Message", "Label", "PlaceholderText", "Description",
+            "OnContent", "OffContent", "PrimaryButtonText", "SecondaryButtonText", "CloseButtonText", "ToolTipService.ToolTip",
+            "AutomationProperties.Name", "AutomationProperties.HelpText"];
+        var fixedTexts = Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src", "OnlyWinget"), "*.xaml", SearchOption.AllDirectories)
+            .SelectMany(path => XDocument.Load(path).Descendants().Attributes()
+                .Where(attribute => attributes.Contains(attribute.Name.LocalName) && attribute.Value.Length > 0 && !attribute.Value.StartsWith('{'))
+                .Where(attribute => !allowed.Contains(attribute.Value))
+                .Select(attribute => $"{Path.GetFileName(path)}: {attribute}"))
+            .ToArray();
+        Assert.Empty(fixedTexts);
+    }
+
+    [Theory]
+    [InlineData(null, "it-CH", "it-CH")]
+    [InlineData("it", "it-CH", "it-CH")]
+    [InlineData("en", "en-GB", "en-GB")]
+    [InlineData("it", "en-US", "it")]
+    [InlineData("en", "it-IT", "en")]
+    public void FormatCulture_FollowsTheChosenLanguage(string? language, string windows, string expected) =>
+        WithCulture(language, windows, () => Assert.Equal(expected, TextResources.FormatCulture.Name));
+
+    [Theory]
+    [InlineData("it", "en-US", "8,5 GB / 16,0 GB (53%)")]
+    [InlineData("en", "it-IT", "8.5 GB / 16.0 GB (53%)")]
+    public void Metrics_UseTheDecimalSeparatorOfTheChosenLanguage(string language, string windows, string expected)
+    {
+        var metrics = new PcMetrics(12.5, 53.0, 8.5, 16.0, 40.0, 120.5, 200.0, TimeSpan.FromHours(1), "Windows 11", PcNetworkStatus.Connected);
+        WithCulture(language, windows, () => Assert.Equal(expected, TextResources.FormatRam(metrics)));
+    }
+
+    [Theory]
+    [InlineData("winget is not available on PATH.", "winget non è disponibile nel PATH.")]
+    [InlineData("Installation failed: The operation timed out. (0x80240021)", "Installazione non riuscita: Il tempo per l’operazione è scaduto. (0x80240021)")]
+    [InlineData("Uninstallation ended with result code 1.", "Disinstallazione terminata con codice risultato 1.")]
+    [InlineData("Package is already present as Google.Chrome.EXE (Installed: 1.2).", "Il pacchetto è già presente come Google.Chrome.EXE (installata: 1.2).")]
+    [InlineData("Unable to check installed package 'Git.Git' (0x8A15000F): winget failed.", "Impossibile controllare il pacchetto installato 'Git.Git' (0x8A15000F): winget non è riuscito.")]
+    [InlineData("Windows Update timed out; cancellation was requested and the worker exited. Some updates were already processed; check Windows Update before retrying.",
+        "Il tempo per Windows Update è scaduto; l’annullamento è stato richiesto e il processo di lavoro è terminato. Alcuni aggiornamenti sono già stati elaborati; controlla Windows Update prima di riprovare.")]
+    [InlineData("Windows Update Agent could not clean up the native job. Its state is uncertain. Check Windows Update before retrying.",
+        "Windows Update Agent non è riuscito a rilasciare l’operazione nativa. Lo stato è incerto. Controlla Windows Update prima di riprovare.")]
+    [InlineData("Package id is required. (Parameter 'id')", "L’ID del pacchetto è obbligatorio. (Parametro 'id')")]
+    [InlineData("Process execution timed out after 1800 seconds: winget", "Tempo scaduto per il processo dopo 1800 secondi: winget")]
+    [InlineData("No applicable upgrade for {0} $1", "No applicable upgrade for {0} $1")]
+    public void ServiceMessages_AreTranslatedAndKeepTheirDetails(string english, string italian)
+    {
+        WithCulture("it", "it-IT", () => Assert.Equal(italian, TextResources.TranslateMessage(english)));
+        WithCulture("en", "it-IT", () => Assert.Equal(english, TextResources.TranslateMessage(english)));
+    }
+
+    [Fact]
+    public void ServiceMessages_AreAllTranslated()
+    {
+        // These reach the logs or a developer only: OnlyWingetApplication shows its own text instead.
+        string[] notShown = ["must specify a fully qualified directory path", "Unsupported source preferences schema", "Source preferences '",
+            "The workspace changed in another instance."];
+        const string literal = """\$?"(?<text>[A-Za-z](?:[^"\\]|\\.)* (?:[^"\\]|\\.)*)";?""";
+        var messages = new[] { "OnlyWinget.Domain", "OnlyWinget.Application", "OnlyWinget.Infrastructure" }
+            .SelectMany(SourceFiles)
+            .SelectMany(source => Regex.Matches(source, $"(?:(?:Exception|WindowsUpdateError|Uncertain|InvalidOutput)\\(\\s*|ClassifiedWingetError\\(WingetErrorKind\\.\\w+, |WindowsUpdateInstallResult\\([^\"]*\"4\", |throw |error = |\\)\\] = ){literal}")
+                // The messages of the PowerShell script are between single quotes.
+                .Concat(Regex.Matches(source, @"(?:throw|error =|\$message \+=) '(?<text>[^']+)'")))
+            .Select(match => match.Groups["text"].Value)
+            .Where(text => !notShown.Any(text.StartsWith) && !text.Contains(notShown[0]))
+            .Distinct().ToArray();
+        Assert.True(messages.Length > 80, $"Only {messages.Length} messages found.");
+
+        WithCulture("it", "it-IT", () => Assert.All(messages, message =>
+        {
+            var sample = Regex.Replace(message, @"\{action\}", "abort");
+            sample = Regex.Replace(sample, @"\{[^}]*\}", "42");
+            Assert.DoesNotMatch(@"(?i)\b(the|is|was|were|did|could|not|before|for|required|returned|failed)\b", TextResources.TranslateMessage(sample));
+        }));
+    }
+
+    [Fact]
+    public void MissingCapability_StaysUnavailableAndIsTranslated()
+    {
+        const string message = "winget is not available on PATH.";
+        WithCulture("it", "it-IT", () =>
+        {
+            var state = FeatureState.Problem(message, isAvailable: false, message);
+            Assert.Equal(FeatureStateKind.Unavailable, state?.Kind);
+            Assert.Equal("winget non è disponibile nel PATH.", state?.Message);
+            Assert.Equal("Impossibile caricare.", FeatureState.Problem("Impossibile caricare.", isAvailable: false, message)?.Message);
+        });
+    }
+
+    private static void WithCulture(string? language, string windows, Action check)
+    {
+        var (originalOverride, originalCulture) = (TextResources.OverrideCulture, CultureInfo.CurrentCulture);
+        try
+        {
+            TextResources.OverrideCulture = language is null ? null : CultureInfo.GetCultureInfo(language);
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(windows);
+            check();
+        }
+        finally { (TextResources.OverrideCulture, CultureInfo.CurrentCulture) = (originalOverride, originalCulture); }
+    }
+
+    /// <summary>English first, then Italian.</summary>
+    private static Dictionary<string, string>[] ResourcesByLanguage(IEnumerable<string> keys)
+    {
+        var distinct = keys.Distinct().ToArray();
+        return new[] { "en", "it" }.Select(language =>
+        {
+            var texts = new Dictionary<string, string>();
+            WithCulture(language, "it-IT", () => { foreach (var key in distinct) texts[key] = TextResources.Get(key); });
+            return texts;
+        }).ToArray();
+    }
+
+    private static string[] Placeholders(string text) =>
+        Regex.Matches(text, @"\{\d[^}]*\}").Select(match => match.Value).Distinct().Order(StringComparer.Ordinal).ToArray();
+
+    private static IEnumerable<string> SourceFiles(string folder) =>
+        Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src", folder), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Select(File.ReadAllText);
 
     private static string RepositoryRoot()
     {

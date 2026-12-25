@@ -134,6 +134,7 @@ public sealed partial class MainWindow : Window
                 selectedRoute ??= routeDefinitions.Single(route => route.IsSettings).Id;
 
                 pageCache.Clear();
+                UpdateStatusBadges();
                 BuildNavigation();
                 SelectRoute(selectedRoute);
                 ShowPage(selectedRoute);
@@ -342,14 +343,14 @@ public sealed partial class MainWindow : Window
         if (caps.IsWingetAvailable == true)
         {
             var rawVersion = caps.WingetVersion?.TrimStart('v', 'V');
-            WingetStatusBadge.Text = string.IsNullOrWhiteSpace(rawVersion) ? "Winget Available" : $"Winget v{rawVersion}";
+            WingetStatusBadge.Text = string.IsNullOrWhiteSpace(rawVersion) ? TextResources.Get("Winget_Badge_Available") : $"Winget v{rawVersion}";
             WingetStatusBadge.Glyph = "\uE802";
             WingetStatusBadge.Severity = Controls.BadgeSeverity.Success;
             WingetStatusBadge.Visibility = Visibility.Visible;
         }
         else if (caps.IsWingetAvailable == false)
         {
-            WingetStatusBadge.Text = "Winget Missing";
+            WingetStatusBadge.Text = TextResources.Get("Winget_Badge_Missing");
             WingetStatusBadge.Glyph = "\uE711";
             WingetStatusBadge.Severity = Controls.BadgeSeverity.Error;
             WingetStatusBadge.Visibility = Visibility.Visible;

@@ -48,7 +48,7 @@ public sealed partial class OnlyWingetApplication
     /// <summary>Reports a failure outside the guarded operations on the page that raised it. A running operation is left untouched.</summary>
     public ApplicationActionResult ReportExternalFailure(AppPage page, string message) =>
         Run(page, () => throw new InvalidOperationException(
-            string.IsNullOrWhiteSpace(message) ? "External operation failed." : message.Trim()));
+            string.IsNullOrWhiteSpace(message) ? UserText("Error_ExternalOperationFailed", "External operation failed.") : message.Trim()));
 
     private Task<ApplicationActionResult> ExecutePlanAsync(
         OperationPlan plan,
@@ -60,7 +60,7 @@ public sealed partial class OnlyWingetApplication
             RequireWinget();
             if (plan.HasWork) UpdateState(lastOperationResults.Clear);
             await ExecutePlanCoreAsync(plan, token, progress).ConfigureAwait(false);
-        }, "Unable to complete the operation.");
+        }, UserText("Error_PackageOperationFailed", "Unable to complete the operation."));
 
     private async Task ExecutePlanCoreAsync(
         OperationPlan plan,
@@ -72,7 +72,7 @@ public sealed partial class OnlyWingetApplication
     {
         if (!plan.HasWork)
         {
-            throw new InvalidOperationException("Select at least one package before applying an operation.");
+            throw new InvalidOperationException(UserText("Error_SelectPackagesForOperation", "Select at least one package before applying an operation."));
         }
 
         var validatedSelections = new List<PackageSelection>();
@@ -161,7 +161,7 @@ public sealed partial class OnlyWingetApplication
         var validatedPlan = new OperationPlan(plan.Name, validatedSelections);
         if (validatedSelections.Count > 0)
         {
-            AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, "Operation started", plan.Name);
+            AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, UserText("Activity_OperationStarted", "Operation started"), plan.Name);
             var starting = new OperationProgress(string.Empty, WingetProgressPhase.Starting, 0, 0, 0, plan.Selections.Count);
             UpdateState(() => operationProgress = mapProgress?.Invoke(starting) ?? starting);
             var forwardingProgress = new InlineProgress<OperationProgress>(update =>
@@ -196,12 +196,12 @@ public sealed partial class OnlyWingetApplication
                 var failedPackages = summary.Results
                     .Where(r => !r.Succeeded)
                     .Select(DescribeFailure)
-                    .Concat(validationFailures.Select(f => $"{f.Selection.Package.Id} (validation)"))
+                    .Concat(validationFailures.Select(f => FormatUserText("Error_ValidationSuffix", "{0} (validation)", f.Selection.Package.Id)))
                     .Distinct()
                     .ToArray();
                 var detail = failedPackages.Length > 0
-                    ? $"One or more winget operations failed: {string.Join(", ", failedPackages)}"
-                    : "One or more winget operations failed.";
+                    ? FormatUserText("Error_WingetOperationsFailedFor", "One or more winget operations failed: {0}", string.Join(", ", failedPackages))
+                    : UserText("Error_WingetOperationsFailed", "One or more winget operations failed.");
                 throw new InvalidOperationException(detail);
             }
 
@@ -212,7 +212,7 @@ public sealed partial class OnlyWingetApplication
         }
         else if (validationFailures.Count > 0)
         {
-            throw new InvalidOperationException("One or more winget operations failed.");
+            throw new InvalidOperationException(UserText("Error_WingetOperationsFailed", "One or more winget operations failed."));
         }
     }
 
@@ -244,12 +244,18 @@ public sealed partial class OnlyWingetApplication
             try
             {
                 var status = await packageResolver.CheckInstalledStatusAsync(package, timeout.Token).ConfigureAwait(false);
-                var state = status.IsInstalled
-                    ? $"still installed (version {status.InstalledVersion}); the {result.Selection.Action.ToString().ToLowerInvariant()} did not complete."
-                    : result.Selection.Action == PackageAction.Upgrade
-                        ? "the installed version could not be confirmed by id, so the package was left unchanged."
-                        : "not installed.";
-                AddActivity(ActivityCategory.Packages, ActivitySeverity.Warning, package.Id, $"State after the failed operation: {state}");
+                var isUpgrade = result.Selection.Action == PackageAction.Upgrade;
+                var state = (status.IsInstalled, isUpgrade) switch
+                {
+                    (true, true) => FormatUserText("Activity_StateAfterUpgrade",
+                        "State after the failed operation: still installed (version {0}); the upgrade did not complete.", status.InstalledVersion ?? string.Empty),
+                    (true, false) => FormatUserText("Activity_StateAfterInstall",
+                        "State after the failed operation: still installed (version {0}); the install did not complete.", status.InstalledVersion ?? string.Empty),
+                    (false, true) => UserText("Activity_StateUnconfirmed",
+                        "State after the failed operation: the installed version could not be confirmed by id, so the package was left unchanged."),
+                    _ => UserText("Activity_StateNotInstalled", "State after the failed operation: not installed.")
+                };
+                AddActivity(ActivityCategory.Packages, ActivitySeverity.Warning, package.Id, state);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -331,10 +337,10 @@ public sealed partial class OnlyWingetApplication
     {
         var exitCode = result.CommandResult.ExitCode;
         var exitCodeSuffix = exitCode != 0
-            ? $" (Exit code: {exitCode} / 0x{exitCode:X8})"
+            ? FormatUserText("Activity_ExitCode", " (Exit code: {0} / 0x{1:X8})", exitCode.ToString(global::System.Globalization.CultureInfo.InvariantCulture), exitCode)
             : string.Empty;
         var attemptSuffix = result.AttemptCount > 1
-            ? $" (Attempts: {result.AttemptCount})"
+            ? FormatUserText("Activity_Attempts", " (Attempts: {0})", result.AttemptCount)
             : string.Empty;
 
         if (result.Error is not null)
@@ -353,15 +359,16 @@ public sealed partial class OnlyWingetApplication
         }
 
         var errorOutput = result.CommandResult.StandardError.Trim();
-        var finalMsg = string.IsNullOrWhiteSpace(errorOutput) ? "Completed." : errorOutput;
+        var finalMsg = string.IsNullOrWhiteSpace(errorOutput) ? UserText("Activity_WindowsCompleted", "Completed.") : errorOutput;
         return finalMsg + exitCodeSuffix + attemptSuffix;
     }
 
     private void AddActivity(ActivityCategory category, ActivitySeverity severity, string title, string message)
     {
+        var shownMessage = TranslateServiceMessage?.Invoke(message) ?? message;
         UpdateState(() =>
         {
-            activity.Add(new ActivityEntry(clock.GetUtcNow(), severity, title, message, category));
+            activity.Add(new ActivityEntry(clock.GetUtcNow(), severity, title, shownMessage, category));
         });
         var logLevel = severity switch
         {

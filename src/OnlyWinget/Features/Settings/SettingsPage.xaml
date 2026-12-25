@@ -31,7 +31,7 @@
                                 <SymbolIcon Symbol="Globe" VerticalAlignment="Center" Foreground="{ThemeResource SystemAccentColor}" />
                                 <TextBlock x:Name="LanguageTitle" Grid.Column="1" Text="{services:Localize Key=Settings_Language}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                                 <ComboBox x:Name="LanguagePicker" Grid.Column="2" SelectedValuePath="Tag" SelectedValue="{x:Bind ViewModel.Language, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsLanguagePicker" AutomationProperties.Name="{services:Localize Key=Settings_Language}" Width="200" VerticalAlignment="Center">
-                                    <ComboBoxItem Content="System default" Tag="system" />
+                                    <ComboBoxItem Content="{services:Localize Key=Settings_SystemDefault}" Tag="system" />
                                     <ComboBoxItem Content="English" Tag="en" />
                                     <ComboBoxItem Content="Italiano" Tag="it" />
                                 </ComboBox>
@@ -49,9 +49,9 @@
                                 <SymbolIcon Symbol="Highlight" VerticalAlignment="Center" Foreground="{ThemeResource SystemAccentColor}" />
                                 <TextBlock x:Name="ThemeTitle" Grid.Column="1" Text="{services:Localize Key=Settings_Theme}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                                 <ComboBox x:Name="ThemePicker" Grid.Column="2" SelectedValuePath="Tag" SelectedValue="{x:Bind ViewModel.Theme, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsThemePicker" AutomationProperties.Name="{services:Localize Key=Settings_Theme}" Width="200" VerticalAlignment="Center">
-                                    <ComboBoxItem Content="System default" Tag="default" />
-                                    <ComboBoxItem Content="Light" Tag="light" />
-                                    <ComboBoxItem Content="Dark" Tag="dark" />
+                                    <ComboBoxItem Content="{services:Localize Key=Settings_SystemDefault}" Tag="default" />
+                                    <ComboBoxItem Content="{services:Localize Key=Settings_Theme_Light}" Tag="light" />
+                                    <ComboBoxItem Content="{services:Localize Key=Settings_Theme_Dark}" Tag="dark" />
                                 </ComboBox>
                             </Grid>
                         </Border>
@@ -98,10 +98,10 @@
                                 <SymbolIcon Symbol="List" VerticalAlignment="Center" Foreground="{ThemeResource SystemAccentColor}" />
                                 <TextBlock x:Name="LogLevelTitle" Grid.Column="1" Text="{services:Localize Key=Settings_LogLevel}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                                 <ComboBox x:Name="LogLevelPicker" Grid.Column="2" SelectedValuePath="Tag" SelectedValue="{x:Bind ViewModel.LogLevel, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsLogLevelPicker" AutomationProperties.Name="{services:Localize Key=Settings_LogLevel}" Width="200" VerticalAlignment="Center">
-                                    <ComboBoxItem Content="Verbose (Vrb)" Tag="Verbose" />
-                                    <ComboBoxItem Content="Information (Info)" Tag="Information" />
-                                    <ComboBoxItem Content="Warning (Warn)" Tag="Warning" />
-                                    <ComboBoxItem Content="Error (Err)" Tag="Error" />
+                                    <ComboBoxItem Content="{services:Localize Key=Logs_Level_Verbose}" Tag="Verbose" />
+                                    <ComboBoxItem Content="{services:Localize Key=Logs_Level_Information}" Tag="Information" />
+                                    <ComboBoxItem Content="{services:Localize Key=Logs_Level_Warning}" Tag="Warning" />
+                                    <ComboBoxItem Content="{services:Localize Key=Logs_Level_Error}" Tag="Error" />
                                 </ComboBox>
                             </Grid>
                         </Border>

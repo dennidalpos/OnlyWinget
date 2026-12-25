@@ -1098,6 +1098,42 @@ public sealed class OnlyWingetApplicationTests
     }
 
     [Fact]
+    public async Task TextsForTheUserFollowTheLanguageWhileServiceMessagesKeepTheirSource()
+    {
+        const string message = "winget is not available on PATH.";
+        var app = CreateApplication(capabilities: new SystemCapabilities(true, false, true, true, null));
+        app.LocalizeUserText = key => key is "Activity_PackagesAddedCount" ? "{0}" : $"localized:{key}";
+        app.TranslateServiceMessage = text => text.Replace(message, "winget non è disponibile nel PATH.", StringComparison.Ordinal);
+
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        var checkedCapabilities = Assert.Single(app.State.Activity);
+        Assert.Equal("localized:Activity_CapabilitiesChecked", checkedCapabilities.Title);
+        Assert.Equal("winget non è disponibile nel PATH.", checkedCapabilities.Message);
+
+        // The page compares this error with the missing capability, so it keeps the text of the service.
+        var refreshed = await app.RefreshSourcesAsync(CancellationToken.None);
+        Assert.Equal(message, refreshed.Error);
+        Assert.Equal(message, app.State.ErrorOn(AppPage.Sources));
+        Assert.Equal("winget non è disponibile nel PATH.", app.State.Activity[^1].Message);
+
+        app.AddPreset("Dev");
+        Assert.Equal("localized:Error_PresetNameExists", app.AddPreset("Dev").Error);
+    }
+
+    [Theory]
+    [InlineData("it", "31/12/2026")]
+    [InlineData("en", "12/31/2026")]
+    public void ActivityTimesFollowTheGivenCulture(string language, string date)
+    {
+        var app = CreateApplication(timeProvider: new ManualTimeProvider(new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.Zero)));
+        app.AddPreset("Dev");
+
+        var state = PresentationStateMapper.ToActivityState(app.State, System.Globalization.CultureInfo.GetCultureInfo(language));
+
+        Assert.StartsWith(date, Assert.Single(state.Entries).TimestampDisplay);
+    }
+
+    [Fact]
     public async Task RefusedRequestIsFlaggedWithoutDisturbingTheRunningOperation()
     {
         var search = new BlockingPackageSearch();
@@ -2922,7 +2958,7 @@ public sealed class OnlyWingetApplicationTests
     private sealed class RejectingRestartService : ISystemRestartService
     {
         public bool IsRestartPending() => true;
-        public Task<bool> ScheduleRestartAsync(TimeSpan delay, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> ScheduleRestartAsync(TimeSpan delay, string reason, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task<bool> CancelRestartAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     }
 

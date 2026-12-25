@@ -23,8 +23,10 @@ public sealed record FeatureState(
 
     public static FeatureState Loading(string message) => new(FeatureStateKind.Loading, message);
     public static FeatureState Executing(string message) => new(FeatureStateKind.Executing, message);
-    public static FeatureState Error(string message, string? details = null) => new(FeatureStateKind.Error, message, details);
-    public static FeatureState Unavailable(string message, string? details = null) => new(FeatureStateKind.Unavailable, message, details);
+    public static FeatureState Error(string message, string? details = null) => new(
+        FeatureStateKind.Error, TextResources.TranslateMessage(message), details is null ? null : TextResources.TranslateMessage(details));
+    public static FeatureState Unavailable(string message, string? details = null) => new(
+        FeatureStateKind.Unavailable, TextResources.TranslateMessage(message), details is null ? null : TextResources.TranslateMessage(details));
 
     /// <summary>
     /// What a page shows before its own content: its error, then the missing capability; null when there is neither.

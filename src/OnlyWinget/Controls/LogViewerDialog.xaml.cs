@@ -49,8 +49,8 @@ public sealed partial class LogViewerDialog : ContentDialog
         }
 
         StatusFooter.Text = AppDiagnostics.LastError is { } error
-            ? string.Format(TextResources.Get("Logs_StorageError"), error)
-            : string.Format(TextResources.Get("Logs_Count"), logEntries.Count);
+            ? string.Format(TextResources.Get("Logs_StorageError"), TextResources.TranslateMessage(error))
+            : string.Format(TextResources.FormatCulture, TextResources.Get("Logs_Count"), logEntries.Count);
     }
 
     private void OnFilterChanged(object sender, object e)
@@ -80,7 +80,7 @@ public sealed partial class LogViewerDialog : ContentDialog
         catch (Exception exception) when (exception is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             AppDiagnostics.WriteException("LogViewerDialog.OnCopyClicked", exception);
-            StatusFooter.Text = string.Format(TextResources.Get("Logs_CopyFailed"), exception.Message);
+            StatusFooter.Text = string.Format(TextResources.Get("Logs_CopyFailed"), TextResources.TranslateMessage(exception.Message));
         }
     }
 
@@ -100,7 +100,7 @@ public sealed partial class LogViewerDialog : ContentDialog
             System.Runtime.InteropServices.COMException or System.ComponentModel.Win32Exception)
         {
             AppDiagnostics.WriteException("LogViewerDialog.OnExportClicked", ex);
-            StatusFooter.Text = string.Format(TextResources.Get("Logs_ExportFailed"), ex.Message);
+            StatusFooter.Text = string.Format(TextResources.Get("Logs_ExportFailed"), TextResources.TranslateMessage(ex.Message));
         }
         finally { exportCancellation = null; }
     }

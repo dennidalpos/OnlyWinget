@@ -42,6 +42,10 @@ public sealed partial class OnlyWingetApplication(
     }
     public Action<string, Exception>? ExceptionLogger { get; set; }
     public Func<string, string>? LocalizeUserText { get; set; }
+    /// <summary>Translates the messages of services that cannot read the resources. Logs keep the original text.</summary>
+    public Func<string, string>? TranslateServiceMessage { get; set; }
+    /// <summary>Formats numbers and dates in the texts for the user; null follows Windows.</summary>
+    public global::System.Globalization.CultureInfo? FormatCulture { get; set; }
     public Action<AppLogLevel, string, string>? Logger { get; set; }
 
     private readonly PresetDocumentService presetDocuments = new();
@@ -183,7 +187,7 @@ public sealed partial class OnlyWingetApplication(
             }
             catch (OperationCanceledException)
             {
-                return ApplicationActionResult.Failure("Workspace save cancelled while waiting for another operation.");
+                return ApplicationActionResult.Failure(UserText("Error_WorkspaceSaveCancelled", "Workspace save cancelled while waiting for another operation."));
             }
         }
         else if (!operationGate.Wait(0))
@@ -216,7 +220,7 @@ public sealed partial class OnlyWingetApplication(
             MarkProgressFailed();
             Logger?.Invoke(AppLogLevel.Information, $"Operation {state} was cancelled.", "RunAsync");
             appLogger?.LogInformation("Operation {State} was cancelled.", state);
-            return Fail("Operation cancelled.", errorPage ?? page, state, isCancelled: true) with { IsCancelled = true };
+            return Fail(UserText("Error_OperationCancelled", "Operation cancelled."), errorPage ?? page, state, isCancelled: true) with { IsCancelled = true };
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
         {
@@ -371,7 +375,7 @@ public sealed partial class OnlyWingetApplication(
     private string UserText(string key, string fallback) => LocalizeUserText?.Invoke(key) ?? fallback;
 
     private string FormatUserText(string key, string fallback, params object[] arguments) =>
-        string.Format(global::System.Globalization.CultureInfo.CurrentCulture, UserText(key, fallback), arguments);
+        string.Format(FormatCulture ?? global::System.Globalization.CultureInfo.CurrentCulture, UserText(key, fallback), arguments);
 
     private static string WindowsUpdateFingerprint(WindowsUpdateIdentity update) =>
         $"{update.UpdateId.ToUpperInvariant()}|{update.RevisionNumber}";

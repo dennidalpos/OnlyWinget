@@ -26,7 +26,7 @@ public sealed partial class OnlyWingetApplication
                     var enabledSources = GetEnabledSourceNames();
                     if (enabledSources.Count == 0)
                     {
-                        throw new InvalidOperationException("Enable at least one winget source before refreshing updates.");
+                        throw new InvalidOperationException(UserText("Error_EnableSourceForUpdates", "Enable at least one winget source before refreshing updates."));
                     }
 
                     var outcomes = await Task.WhenAll(enabledSources.Select(async source =>
@@ -69,17 +69,17 @@ public sealed partial class OnlyWingetApplication
                         updates.AddRange(refreshedUpdates);
                         updateSelection.ReplaceAvailable(refreshedUpdates.Select(update => update.Package));
                     });
-                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, "Updates refreshed", $"{distinctUpdates.Length} update(s).");
+                    AddActivity(ActivityCategory.Packages, ActivitySeverity.Information, UserText("Activity_UpdatesRefreshed", "Updates refreshed"), FormatUserText("Activity_WindowsUpdateCount", "{0} update(s).", distinctUpdates.Length));
 
                     if (sourceErrors.Length > 0)
                     {
                         AddActivity(
                             ActivityCategory.Packages, ActivitySeverity.Warning,
-                            "Some sources could not be refreshed",
+                            UserText("Activity_SourcesNotRefreshed", "Some sources could not be refreshed"),
                             string.Join(Environment.NewLine, sourceErrors));
                     }
                 },
-                "Unable to refresh updates.")
+                UserText("Error_UpdatesRefreshFailed", "Unable to refresh updates."))
             .ConfigureAwait(false);
     }
 
@@ -109,7 +109,7 @@ public sealed partial class OnlyWingetApplication
             ? updates.Select(update => new PackageSelection(update.Package, PackageAction.Upgrade, update.Name)).ToArray()
             : updateSelection.Selected.Select(package => new PackageSelection(package, PackageAction.Upgrade,
                 updates.FirstOrDefault(update => update.Package.Equals(package))?.Name)).ToArray());
-        return ExecutePlanAsync(new OperationPlan(all ? "All updates" : "Selected updates", selections),
+        return ExecutePlanAsync(new OperationPlan(all ? UserText("Plan_AllUpdates", "All updates") : UserText("Plan_SelectedUpdates", "Selected updates"), selections),
             AppPage.WingetUpdates, cancellationToken, progress);
     }
 
@@ -161,7 +161,7 @@ public sealed partial class OnlyWingetApplication
                 var uninstall = new PackageSelection(target.Package, PackageAction.Uninstall, target.Name);
                 try
                 {
-                    await ExecutePlanCoreAsync(new OperationPlan($"Reinstall {target.Package.Id}: uninstall", [uninstall]),
+                    await ExecutePlanCoreAsync(new OperationPlan(FormatUserText("Plan_ReinstallUninstall", "Reinstall {0}: uninstall", target.Package.Id), [uninstall]),
                         token, progress, removeCompletedUpdates: false, mapProgress: update => MapProgress(update, 0)).ConfigureAwait(false);
                 }
                 catch (InvalidOperationException)
@@ -198,7 +198,7 @@ public sealed partial class OnlyWingetApplication
                 {
                     await WaitForNameRemovalAsync(target, token).ConfigureAwait(false);
                     // The old copy is gone by id: a same-named entry must not turn the install into "already present".
-                    await ExecutePlanCoreAsync(new OperationPlan($"Reinstall {target.Package.Id}: install", [install]),
+                    await ExecutePlanCoreAsync(new OperationPlan(FormatUserText("Plan_ReinstallInstall", "Reinstall {0}: install", target.Package.Id), [install]),
                         token, progress, mapProgress: update => MapProgress(update, 1), checkInstalledByName: false).ConfigureAwait(false);
                 }
                 catch (InvalidOperationException)
@@ -313,7 +313,7 @@ public sealed partial class OnlyWingetApplication
                     });
                     AddActivity(ActivityCategory.WindowsUpdate, ActivitySeverity.Information, UserText("Activity_WindowsScanCompleted", "Windows Update scan completed"), FormatUserText("Activity_WindowsUpdateCount", "{0} update(s).", ReadState(() => windowsUpdates.Count)));
                 },
-                "Unable to scan Windows Update.")
+                UserText("Error_WindowsScanUnavailable", "Unable to scan Windows Update."))
             .ConfigureAwait(false);
     }
 
@@ -404,13 +404,13 @@ public sealed partial class OnlyWingetApplication
                     if (failedUpdates.Length > 0)
                     {
                         var failedTitles = string.Join(", ", failedUpdates.Select(f => f.Title));
-                        throw new InvalidOperationException($"One or more Windows updates failed: {failedTitles}");
+                        throw new InvalidOperationException(FormatUserText("Error_WindowsUpdatesFailedFor", "One or more Windows updates failed: {0}", failedTitles));
                     }
 
                     UpdateState(() => operationProgress = operationProgress! with { Phase = WingetProgressPhase.Completed, Percentage = 100, PackagePercentage = 100, CompletedPackages = selected.Length });
                     progress?.Report(ReadState(() => operationProgress!));
                 },
-                "Unable to install Windows updates.")
+                UserText("Error_WindowsInstallUnavailable", "Unable to install Windows updates."))
             .ConfigureAwait(false);
     }
 
@@ -446,7 +446,7 @@ public sealed partial class OnlyWingetApplication
             var severity = result.Succeeded ? ActivitySeverity.Success : ActivitySeverity.Error;
             var logMessage = result.Succeeded
                 ? UserText("Activity_WindowsCompleted", "Completed.")
-                : (string.IsNullOrWhiteSpace(result.Message) ? $"Result Code: {result.ResultCode}" : $"{result.Message} (Result Code: {result.ResultCode})");
+                : DescribeWindowsFailure(result);
             AddActivity(ActivityCategory.WindowsUpdate, severity, result.Title, logMessage);
             Logger?.Invoke(
                 result.Succeeded ? AppLogLevel.Verbose : AppLogLevel.Error,
@@ -458,6 +458,12 @@ public sealed partial class OnlyWingetApplication
         {
             AddActivity(ActivityCategory.WindowsUpdate, ActivitySeverity.Information, UserText("Activity_RestartRequired", "Restart required"), UserText("Activity_WindowsRestartAfterInstall", "One or more Windows updates require a restart."));
         }
+    }
+
+    private string DescribeWindowsFailure(WindowsUpdateInstallResult result)
+    {
+        var code = FormatUserText("Activity_ResultCode", "Result Code: {0}", result.ResultCode);
+        return string.IsNullOrWhiteSpace(result.Message) ? code : $"{result.Message} ({code})";
     }
 
     internal static string CleanVersion(string version)

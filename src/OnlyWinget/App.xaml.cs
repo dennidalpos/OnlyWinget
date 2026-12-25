@@ -54,6 +54,8 @@ public partial class App : Microsoft.UI.Xaml.Application
         Workflow.BypassHashValidation = settings.BypassHashValidation;
         Workflow.MaxPackageOperationRetries = settings.WingetRetryCount;
         Workflow.LocalizeUserText = TextResources.Get;
+        Workflow.TranslateServiceMessage = TextResources.TranslateMessage;
+        Workflow.FormatCulture = TextResources.FormatCulture;
         var scanOptions = Host.Services.GetRequiredService<UpdateScanOptions>();
         scanOptions.IncludeUnknownVersions = settings.IncludeUnknownVersions;
         scanOptions.IncludePinned = settings.IncludePinnedPackages;
