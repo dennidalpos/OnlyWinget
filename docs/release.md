@@ -35,7 +35,20 @@ Clean install/uninstall checks do not establish successful upgrade reconciliatio
 
 The December 2026 verification of 1.0.8 covered the local and GitHub Release gates, isolated startup of the portable app with a language change, theme changes in a local build, and a real per-machine upgrade from a local 1.0.7 build on Windows 11: every file of the portable ZIP was present and identical in the installation folder. Uninstalling the current version, per-user installation and native theme changes on Windows 10 still require host checks.
 
-An upgrade does not remove files that only an earlier version distributed, such as notices of older package versions. Uninstall removes the files of the installed version, so those older files keep their folders in place.
+Setup and uninstall delete the files listed in `src/OnlyWinget.Setup/ObsoleteFiles.txt`, which only earlier versions distributed, and then remove their folders if empty. Files that are not in the list stay in place. The NSIS fixture in `scripts/test-installer-owned-files.ps1` covers this behavior; a real upgrade with this setup has not been tried.
+
+Before publishing a release, add the files that the new version drops to `ObsoleteFiles.txt`. Compare the previous published portable ZIP with the ZIP of the release candidate:
+
+```powershell
+$previous, $candidate = 'PREVIOUS.zip', 'CANDIDATE.zip' | ForEach-Object {
+    $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $_))
+    , @($zip.Entries | Where-Object Name | ForEach-Object { $_.FullName.Replace('/', '\') })
+    $zip.Dispose()
+}
+$previous | Where-Object { $_ -notin $candidate } | Sort-Object
+```
+
+Add each printed path on its own line, keep the list sorted, and package again. Remove an entry if a later version distributes that file again: packaging fails when a listed file is in the publish directory, or when an entry is not a plain relative path. The ZIP does not contain the files that only the setup installs, in `ThirdPartyNotices/NSIS`; when one of them is renamed or removed, add its old path by hand.
 
 ```mermaid
 flowchart TD

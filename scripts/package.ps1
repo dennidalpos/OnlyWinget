@@ -144,11 +144,13 @@ function Invoke-PublishAndPackage {
     $nsisStagingRoot = Join-Path $stagingRoot $runtimeIdentifier
     $publishDir = Join-Path $nsisStagingRoot 'publish'
     $nsisScriptPath = Join-Path $repoRoot 'src/OnlyWinget.Setup/OnlyWinget.nsi'
+    $obsoleteFilesPath = Join-Path $repoRoot 'src/OnlyWinget.Setup/ObsoleteFiles.txt'
     $noticeSource = Join-Path $repoRoot 'src/OnlyWinget.Setup/ThirdParty'
     $setupFilePath = Join-Path $setupOutputDir "OnlyWinget-$installerVersion-setup.exe"
     $portableFilePath = Join-Path $setupOutputDir "OnlyWinget-$installerVersion-portable-x64.zip"
 
     Assert-Path -Path $nsisScriptPath -Description 'NSIS setup script'
+    Assert-Path -Path $obsoleteFilesPath -Description 'Obsolete file list'
     $makensisExe = Resolve-MakensisExe
     Assert-NsisNoticeSource -Compiler $makensisExe -NoticeDirectory (Join-Path $noticeSource 'Installer')
     Reset-Directory -Path $nsisStagingRoot
@@ -192,7 +194,7 @@ function Invoke-PublishAndPackage {
     Copy-ThirdPartyNotice -PublishDirectory $publishDir -NoticeSource $noticeSource `
         -AssetsPath (Join-Path $artifactsPath 'obj/OnlyWinget/project.assets.json')
     $installerFileInclude = Join-Path $nsisStagingRoot 'InstalledFiles.nsh'
-    Write-InstallerFileInclude -PublishDirectory $publishDir -OutputPath $installerFileInclude
+    Write-InstallerFileInclude -PublishDirectory $publishDir -ObsoleteFilesPath $obsoleteFilesPath -OutputPath $installerFileInclude
 
     New-PackageArtifactPair -OutputDirectory $setupOutputDir -PublishDirectory $publishDir -Version $installerVersion -BuildSetup {
         param($stagedSetupPath)

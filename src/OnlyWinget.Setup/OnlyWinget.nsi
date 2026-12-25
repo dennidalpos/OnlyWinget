@@ -111,6 +111,9 @@ Section "MainSection" SEC01
   !insertmacro OnlyWingetCloseInstallation
   SetOutPath "$INSTDIR"
   !insertmacro OnlyWingetInstallFiles
+  ; RMDir cannot remove the current $OUTDIR.
+  SetOutPath "$INSTDIR"
+  !insertmacro OnlyWingetRemoveObsoleteFiles
   SetOutPath "$INSTDIR\ThirdPartyNotices\NSIS"
   File "ThirdParty\Installer\COPYING.txt"
   File "ThirdParty\Installer\README.txt"
@@ -153,6 +156,7 @@ Section "Uninstall"
   Delete "$INSTDIR\ThirdPartyNotices\NSIS\nsis-3.13-src.tar.bz2"
   RMDir "$INSTDIR\ThirdPartyNotices\NSIS"
   !insertmacro OnlyWingetUninstallFiles
+  !insertmacro OnlyWingetRemoveObsoleteFiles
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 

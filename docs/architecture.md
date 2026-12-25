@@ -96,7 +96,7 @@ Feature ViewModels own operations, cancellation, validation, confirmation, clipb
 
 The release artifact is an x64 NSIS multi-user setup EXE created from a self-contained `win-x64` publish (`MultiUser.nsh` supporting per-machine `$PROGRAMFILES64` and per-user `$LOCALAPPDATA\Programs\OnlyWinget`). Packaging also produces a matching self-contained x64 portable ZIP.
 
-Packaging generates `InstalledFiles.nsh` from the publish directory. The same file list controls extraction and removal. Uninstall removes only distributed files and empty directories, preserving unrelated files in the chosen destination. An upgrade does not remove files that only an earlier version distributed. Run `scripts/test-installer-owned-files.ps1` to verify this behavior with an isolated NSIS fixture.
+Packaging generates `InstalledFiles.nsh` from the publish directory. The same file list controls extraction and removal. Uninstall removes only distributed files and empty directories, preserving unrelated files in the chosen destination. `src/OnlyWinget.Setup/ObsoleteFiles.txt` lists files that only earlier versions distributed; setup and uninstall delete them and then remove their folders if empty. Packaging fails if a listed file is still in the publish directory. Run `scripts/test-installer-owned-files.ps1` to verify this behavior with an isolated NSIS fixture.
 
 ## Notes
 

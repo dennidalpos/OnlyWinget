@@ -37,7 +37,7 @@ Set `ONLYWINGET_SKIP_AUTO_INSTALL=1` to turn missing-prerequisite installation i
 | `build.ps1` | Direct WinUI build action. |
 | `dev.ps1` | Direct app launch action. |
 | `package.ps1` | Direct x64 NSIS setup executable and self-contained portable ZIP packaging action. |
-| `test-installer-owned-files.ps1` | Compiles and runs an isolated NSIS fixture; verifies removal of distributed files and preservation of unrelated root/nested files. Requires NSIS. |
+| `test-installer-owned-files.ps1` | Compiles and runs an isolated NSIS fixture; verifies removal of distributed and obsolete files, preservation of unrelated files and rejection of invalid obsolete file entries. Requires NSIS. |
 | `test-process-ownership.ps1` | Verifies scoped script/NSIS install and uninstall graceful close, preservation of another executable copy and refused-close failure before overwriting or deleting installation files. |
 | `test-package-artifacts.ps1` | Isolated real-NSIS artifact regression: preserves previous outputs on failures, recovers interrupted promotion and rejects corrupt journals/backups. |
 | `check.ps1` | Full gate including the installer file ownership regression. Supports `-Fast` (default) and `-Full`. |
