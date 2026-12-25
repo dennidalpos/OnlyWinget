@@ -33,7 +33,9 @@ The default lifecycle run validates clean install/uninstall only and reports upg
 
 Clean install/uninstall checks do not establish successful upgrade reconciliation or real Windows Update download/install qualification. Those checks require their own target environments and evidence.
 
-The November 2026 verification covered the local Release gate and isolated startup on Windows 11. Native theme changes on Windows 10 and the real lifecycle of the current installer still require host checks.
+The December 2026 verification of 1.0.8 covered the local and GitHub Release gates, isolated startup of the portable app with a language change, theme changes in a local build, and a real per-machine upgrade from a local 1.0.7 build on Windows 11: every file of the portable ZIP was present and identical in the installation folder. Uninstalling the current version, per-user installation and native theme changes on Windows 10 still require host checks.
+
+An upgrade does not remove files that only an earlier version distributed, such as notices of older package versions. Uninstall removes the files of the installed version, so those older files keep their folders in place.
 
 ```mermaid
 flowchart TD
@@ -71,7 +73,7 @@ This uses isolated local clones and sentinel assets, accepts lightweight/annotat
 
 ## Artifact
 
-Review [CREDITS.md](../CREDITS.md#redistribution-check) and compare `ThirdPartyNotices` in the exact portable ZIP and installed setup against the packaging output. The setup also supplies `ThirdPartyNotices/NSIS` with the matching LZMA license, source availability notice and source archive. Record SHA-256 for both artifacts. Builds are not byte-for-byte reproducible: packaging again replaces the pair in `artifacts/dist` with files that have different hashes, so compare the hashes before using or uploading a recorded pair. Confirm the Microsoft redistribution and end-user terms before distribution.
+Review [CREDITS.md](../CREDITS.md#redistribution-check) and compare `ThirdPartyNotices` in the exact portable ZIP and installed setup against the packaging output. The setup also supplies `ThirdPartyNotices/NSIS` with the matching LZMA license, source availability notice and source archive. Record SHA-256 for both artifacts. Builds are not byte-for-byte reproducible: packaging again replaces the pair in `artifacts/dist` with files that have different hashes, so compare the hashes before using or uploading a recorded pair. The release workflow builds its own pair, so the GitHub Release assets and the locally verified landing downloads also have different hashes. Confirm the Microsoft redistribution and end-user terms before distribution.
 
 `landing/build/` contains a tracked directory marker. Download binaries and their backups stay local. Check the exact filenames and SHA-256 hashes against the intended build before uploading the landing files.
 

@@ -84,6 +84,8 @@ Source defaults are initialized once using the persisted `DefaultSourcesConfigur
 
 The WinUI shell is route-driven through `Shell/NavigationRegistry.cs`. User-facing routes are Home, Packages, Updates, Sources, Activity, and Settings. ViewModels use **`CommunityToolkit.Mvvm`**, including field-based `[ObservableProperty]` generators and `[RelayCommand]` where applicable. Feature ViewModels receive workflow state-change events and dispatch presentation updates through the UI dispatcher; command bars use typed `UiCommand` definitions. A command with `AlwaysConfirm` ignores the confirmation setting, and a confirmation that cannot be shown counts as refused. The Application layer assigns every operation error to an `AppPage`; pages read it from their presentation state.
 
+`TextResources` holds every user-facing text in English and Italian. The Application layer reads its texts through `UserText` with an English fallback. Services and the Windows Update worker write English messages, which logs and the worker protocol keep unchanged; `TextResources.TranslateMessage` translates them through the `Message_*` keys when they are shown. A new service message needs a key in both languages: `TextResourcesTests` checks it. Numbers and dates use the Windows regional settings only when they have the language chosen in the app. Activity entries keep the language in which they were recorded.
+
 Reusable presentation primitives live under `DesignSystem`: `PageScaffold` owns page chrome and responsive spacing, `OnlyWingetCommandBar` renders typed `UiCommand` definitions, and `OnlyWingetResponsivePanel`/`OnlyWingetWrapPanel` provide adaptive layout. State controls (`StatePresenter`) provide consistent inline status and error transitions. `OnlyWingetTable` has no per-column filters: search and filters belong to the pages. It owns shared header/row columns, `ListView` virtualization with `ItemsStackPanel`, horizontal scrolling, keyboard multi-selection, mixed select-all, UI Automation names, and stable collection binding.
 
 `Controls/OperationTrackerControl` is hosted above the page content in `MainWindow`. It shows operation progress and cancellation while a workflow is active, and briefly retains its completion status.
@@ -94,7 +96,7 @@ Feature ViewModels own operations, cancellation, validation, confirmation, clipb
 
 The release artifact is an x64 NSIS multi-user setup EXE created from a self-contained `win-x64` publish (`MultiUser.nsh` supporting per-machine `$PROGRAMFILES64` and per-user `$LOCALAPPDATA\Programs\OnlyWinget`). Packaging also produces a matching self-contained x64 portable ZIP.
 
-Packaging generates `InstalledFiles.nsh` from the publish directory. The same file list controls extraction and removal. Uninstall removes only distributed files and empty directories, preserving unrelated files in the chosen destination. Run `scripts/test-installer-owned-files.ps1` to verify this behavior with an isolated NSIS fixture.
+Packaging generates `InstalledFiles.nsh` from the publish directory. The same file list controls extraction and removal. Uninstall removes only distributed files and empty directories, preserving unrelated files in the chosen destination. An upgrade does not remove files that only an earlier version distributed. Run `scripts/test-installer-owned-files.ps1` to verify this behavior with an isolated NSIS fixture.
 
 ## Notes
 
