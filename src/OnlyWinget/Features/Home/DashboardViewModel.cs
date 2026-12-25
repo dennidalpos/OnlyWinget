@@ -84,12 +84,12 @@ public sealed partial class DashboardViewModel : FeatureViewModel
 
     private void UpdateMetrics(PcMetrics pcMetrics)
     {
-        Metrics[0].AccentKey = "AreaHomeBrush";
-        Metrics[1].AccentKey = "AreaPackagesBrush";
-        Metrics[2].AccentKey = "AreaHomeBrush";
-        Metrics[3].AccentKey = "AreaUpdatesBrush";
-        Metrics[4].AccentKey = "AreaSourcesBrush";
-        Metrics[5].AccentKey = "AreaActivityBrush";
+        Metrics[0].CardStyleKey = "HomeMetricCardStyle";
+        Metrics[1].CardStyleKey = "PackagesMetricCardStyle";
+        Metrics[2].CardStyleKey = "HomeMetricCardStyle";
+        Metrics[3].CardStyleKey = "UpdatesMetricCardStyle";
+        Metrics[4].CardStyleKey = "SourcesMetricCardStyle";
+        Metrics[5].CardStyleKey = "ActivityMetricCardStyle";
 
         Metrics[0].Label = TextResources.Get("Dashboard_Cpu");
         Metrics[0].Value = $"{pcMetrics.CpuUsagePercent:F1}%";
@@ -120,5 +120,5 @@ public sealed partial class DashboardMetric : ObservableObject
     private string label = string.Empty;
 
     [ObservableProperty]
-    private string accentKey = "AreaHomeBrush";
+    private string cardStyleKey = "HomeMetricCardStyle";
 }

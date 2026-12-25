@@ -6,6 +6,7 @@ using OnlyWinget.Application.Presentation;
 using OnlyWinget.DesignSystem.Commands;
 using OnlyWinget.Controls;
 using OnlyWinget.Presentation;
+using OnlyWinget.Services;
 using System.ComponentModel;
 using OnlyWinget.Domain.Packages;
 
@@ -267,9 +268,9 @@ public sealed partial class PresetsPage : UserControl, IPendingNavigationGuard
                 SecondaryButtonText = ViewModel.HasUnsavedEdit ? string.Empty : TextResources.Get("Dialog_UnsavedChanges_Discard"),
                 CloseButtonText = TextResources.Get("Dialog_Cancel"),
                 DefaultButton = isEditValid ? ContentDialogButton.Primary : ContentDialogButton.Close,
-                XamlRoot = XamlRoot,
-                RequestedTheme = (XamlRoot.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default
+                XamlRoot = XamlRoot
             };
+            DialogTheme.Follow(dialog, XamlRoot);
 
             var result = await dialog.ShowAsync();
             if (result == ContentDialogResult.Primary)

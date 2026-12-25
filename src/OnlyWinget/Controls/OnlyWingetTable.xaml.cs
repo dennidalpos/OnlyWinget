@@ -245,7 +245,7 @@ public sealed partial class OnlyWingetTable : UserControl
                 VerticalAlignment = VerticalAlignment.Stretch,
                 Child = selectAll
             };
-            checkBoxBorder.Style = (Style)global::Microsoft.UI.Xaml.Application.Current.Resources["TableHeaderCellBorderStyle"];
+            checkBoxBorder.Style = (Style)global::Microsoft.UI.Xaml.Application.Current.Resources["TableCellBorderStyle"];
             Grid.SetColumn(checkBoxBorder, 0);
             headerGrid.Children.Add(checkBoxBorder);
         }
@@ -330,7 +330,7 @@ public sealed partial class OnlyWingetTable : UserControl
                 VerticalAlignment = VerticalAlignment.Stretch,
                 Child = cellGrid
             };
-            cell.Style = (Style)global::Microsoft.UI.Xaml.Application.Current.Resources["TableHeaderCellBorderStyle"];
+            cell.Style = (Style)global::Microsoft.UI.Xaml.Application.Current.Resources["TableCellBorderStyle"];
 
             Grid.SetColumn(cell, index + (IsSelectionEnabled ? 1 : 0));
             headerGrid.Children.Add(cell);

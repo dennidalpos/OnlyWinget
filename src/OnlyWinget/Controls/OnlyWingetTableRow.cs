@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using OnlyWinget.Presentation;
 
 namespace OnlyWinget.Controls;
 
@@ -130,6 +131,7 @@ public sealed class OnlyWingetTableRow : Grid
 
         ColumnDefinitions.Clear();
         Children.Clear();
+        var cellStyle = PresentationValues.GetStyle("TableCellBorderStyle");
 
         if (isSelectionEnabled)
         {
@@ -166,7 +168,7 @@ public sealed class OnlyWingetTableRow : Grid
             var border = new Border
             {
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderBrush = (Brush)global::Microsoft.UI.Xaml.Application.Current.Resources["DividerStrokeColorDefaultBrush"],
+                Style = cellStyle,
                 BorderThickness = new Thickness(0, 0, 1, 1),
                 Padding = new Thickness(0, 8, 0, 8),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -211,7 +213,7 @@ public sealed class OnlyWingetTableRow : Grid
             var isLast = i == columns.Count - 1;
             var border = new Border
             {
-                BorderBrush = (Brush)global::Microsoft.UI.Xaml.Application.Current.Resources["DividerStrokeColorDefaultBrush"],
+                Style = cellStyle,
                 BorderThickness = isLast ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 1),
                 Padding = new Thickness(12, 8, 12, 8),
                 HorizontalAlignment = HorizontalAlignment.Stretch,

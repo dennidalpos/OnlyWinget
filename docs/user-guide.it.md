@@ -45,7 +45,7 @@ flowchart TD
     Select --> Run["Avvia l'azione e consulta gli esiti"]
 ```
 
-Quando apri un preset, tutti i suoi pacchetti sono selezionati. Le modifiche mantengono la selezione: un pacchetto nuovo viene selezionato, uno modificato conserva la scelta della voce precedente. Le modifiche persistenti e il cambio del preset sono bloccati durante un'operazione. Se esiste una bozza, applicala oppure scartala prima di cambiare pagina, modalità o preset. Se la modifica è accettata ma il salvataggio fallisce, i campi restano bloccati e Applica riprova il salvataggio: non reinserire la stessa modifica. L'installazione salta un pacchetto già installato, anche quando WinGet elenca lo stesso nome di prodotto con un altro ID (per esempio Google Chrome installato con il setup del fornitore); l'esito indica quell'ID.
+Quando apri un preset, tutti i suoi pacchetti sono selezionati. Le modifiche mantengono la selezione: un pacchetto nuovo viene selezionato, uno modificato conserva la scelta della voce precedente. Solo i pacchetti selezionati, cioè inclusi nell'operazione del preset, vengono installati o disinstallati. Le modifiche persistenti e il cambio del preset sono bloccati durante un'operazione. Se esiste una bozza, applicala oppure scartala prima di cambiare pagina, modalità o preset. Se la modifica è accettata ma il salvataggio fallisce, i campi restano bloccati e Applica riprova il salvataggio: non reinserire la stessa modifica. L'installazione salta un pacchetto già installato, anche quando WinGet elenca lo stesso nome di prodotto con un altro ID (per esempio Google Chrome installato con il setup del fornitore); l'esito indica quell'ID.
 
 Il cambio del preset attivo viene salvato automaticamente quando accettato. Se un’altra istanza ha salvato modifiche, esporta i preset non salvati che vuoi conservare, poi riapri OnlyWinget per ricaricare il workspace. Per gli altri errori, consulta il messaggio e usa Salva workspace per riprovare.
 
@@ -70,22 +70,24 @@ L'installazione diretta non richiede un preset. Un errore di una sorgente può l
 
 ## 3. Aggiornare le applicazioni WinGet
 
-In **Aggiornamenti → WinGet**, avvia una scansione e confronta la versione installata con quella disponibile. Applica le righe selezionate oppure usa **Installa tutti** per tutti i risultati rilevati. L'app chiede conferma se le conferme sono abilitate. Se il tipo di programma di installazione è cambiato, seleziona il pacchetto interessato e scegli **Disinstalla e reinstalla**. OnlyWinget attende la rimozione della copia precedente, poi fino a 60 secondi che il suo nome sparisca dall’elenco delle app installate, installa quella nuova anche se il nome è ancora presente e conserva gli esiti di ogni fase. Se una sorgente non risponde durante la scansione, l’app conserva le sue righe precedenti e la selezione mentre aggiorna le altre sorgenti.
+In **Aggiornamenti → WinGet**, avvia una scansione e confronta la versione installata con quella disponibile. Applica le righe selezionate oppure usa **Installa tutti** per tutti i risultati rilevati. **Installa tutti** chiede sempre conferma; la reinstallazione la chiede se **Conferma le azioni distruttive** è attiva. Se il tipo di programma di installazione è cambiato, seleziona il pacchetto interessato e scegli **Disinstalla e reinstalla**. OnlyWinget attende la rimozione della copia precedente, poi fino a 60 secondi che il suo nome sparisca dall’elenco delle app installate, installa quella nuova anche se il nome è ancora presente e conserva gli esiti di ogni fase. Se una sorgente non risponde durante la scansione, l’app conserva le sue righe precedenti e la selezione mentre aggiorna le altre sorgenti.
 
 ```mermaid
 flowchart TD
     Scan["Scansiona le sorgenti abilitate"] --> Rows["Esamina gli aggiornamenti rilevati"]
     Rows --> Apply["Applica la selezione"]
     Rows --> All["Installa tutti gli aggiornamenti rilevati"]
-    Apply --> Confirm["Conferma se richiesto"]
-    All --> Confirm
-    Confirm --> Execute["Esegui il batch"]
+    Apply --> Execute["Esegui il batch"]
+    All --> Confirm["Conferma"]
+    Confirm --> Execute
     Execute --> Outcome{"Esito del batch"}
     Outcome -->|"Riuscito"| Rescan["Nuova scansione automatica"]
     Outcome -->|"Fallito o annullato"| Keep["Conserva esiti, diagnostica e righe pendenti"]
     Keep --> Check["Verifica lo stato installato prima di riprovare"]
     Check --> Rows
 ```
+
+Una pagina mostra solo gli errori delle proprie operazioni, fino alla successiva operazione di quella pagina. Gli errori che riguardano tutta l'app, come il caricamento o il salvataggio del workspace, compaiono nella Home e nella pagina in uso, fino alla successiva operazione. **Attività** li registra tutti.
 
 **Annulla è una richiesta di interruzione.** Non garantisce che l'installer attivo completi o annulli il proprio lavoro. Gli esiti distinguono operazioni già concluse, pacchetto attivo non confermato e pacchetti mai avviati. Un errore o una cancellazione non provoca una nuova scansione automatica; le scansioni manuali conservano il riepilogo del batch.
 
@@ -110,7 +112,7 @@ flowchart TD
     Outcome --> Check["Se lo stato è incerto, controlla Windows Update prima di riprovare"]
 ```
 
-**Installa tutti** esclude i risultati nascosti e installa gli aggiornamenti disponibili della scansione in corso. Per gestire quelli nascosti, attiva **Aggiornamenti nascosti** e avvia un'altra scansione. Seleziona le righe e usa **Nascondi** o **Mostra** per cambiarne la visibilità. Apri **Cronologia** per consultare gli esiti per categoria e disinstallare le voci idonee. Se Windows richiede un riavvio, scegli **Riavvia** e conferma se richiesto. Puoi annullare un riavvio pianificato dalla stessa pagina.
+**Installa tutti** esclude i risultati nascosti e installa gli aggiornamenti disponibili della scansione in corso; chiede sempre conferma. Per gestire quelli nascosti, attiva **Aggiornamenti nascosti** e avvia un'altra scansione. Seleziona le righe e usa **Nascondi** o **Mostra** per cambiarne la visibilità. Apri **Cronologia** per consultare gli esiti per categoria e disinstallare le voci idonee. Se Windows richiede un riavvio, scegli **Riavvia** e conferma: l'app lo chiede sempre. Puoi annullare un riavvio pianificato dalla stessa pagina.
 
 Avviando l'installazione, l'app accetta le EULA degli aggiornamenti selezionati dopo aver verificato la selezione completa. La gravità MSRC appare quando disponibile; il campo riavvio indica lo stato rilevato, non una previsione per ogni installazione futura.
 
@@ -148,9 +150,9 @@ In **Attività** le voci sono raggruppate per giorno locale. Filtra per testo, g
 
 ## 7. Impostazioni
 
-Apri **Impostazioni** per scegliere lingua di sistema/inglese/italiano e tema di sistema/chiaro/scuro, conferme, diagnostica e livello dei log. Le preferenze includono anche la prosecuzione dopo un errore e l'opzione di bypass della verifica hash degli installer.
+Apri **Impostazioni** per scegliere lingua di sistema/inglese/italiano e tema di sistema/chiaro/scuro, conferme, diagnostica e livello dei log. **Conferma le azioni distruttive** riguarda la disinstallazione di pacchetti o aggiornamenti di Windows, la reinstallazione di pacchetti, il comando **Nascondi** per gli aggiornamenti di Windows, la rimozione di preset o sorgenti, il ripristino di sorgenti o preferenze e lo svuotamento della cronologia attività. Il riavvio di Windows e **Installa tutti** chiedono conferma anche quando è disattivata. Le preferenze includono anche la prosecuzione dopo un errore e l'opzione di bypass della verifica hash degli installer.
 
-Le modifiche si salvano automaticamente. Se il salvataggio o il ripristino non riesce, la pagina mostra un errore e torna alle impostazioni in uso. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. **Reimposta preferenze** richiede conferma e salva nuovamente i valori iniziali.
+Le modifiche si salvano automaticamente. Se il salvataggio o il ripristino non riesce, la pagina mostra un errore e torna alle impostazioni in uso. Il bypass hash modifica il controllo eseguito da WinGet e resta disattivato per impostazione predefinita. **Reimposta preferenze** richiede conferma se **Conferma le azioni distruttive** è attiva e salva nuovamente i valori iniziali.
 
 Il bypass hash funziona solo dopo che un amministratore ha eseguito `winget settings --enable InstallerHashOverride`; fino ad allora WinGet rifiuta l'opzione e OnlyWinget prosegue con la verifica dell'hash. I pacchetti per singolo utente non si possono installare o aggiornare mentre OnlyWinget è eseguito come amministratore: avvialo normalmente.
 
@@ -159,7 +161,7 @@ flowchart LR
     Settings["Apri Impostazioni"] --> Change["Modifica una preferenza"]
     Change --> Save["Salvataggio automatico"]
     Settings --> Reset["Reimposta preferenze"]
-    Reset --> Confirm["Conferma il ripristino"]
+    Reset --> Confirm["Conferma se richiesto"]
     Confirm --> Save
 ```
 

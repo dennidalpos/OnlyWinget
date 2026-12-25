@@ -63,4 +63,10 @@ public sealed record UiCommand(
     bool IsVisible = true,
     string? Icon = null,
     string? TooltipResourceKey = null,
-    string? ConfirmationResourceKey = null);
+    string? ConfirmationResourceKey = null,
+    bool AlwaysConfirm = false)
+{
+    /// <summary>Whether to ask before running. Commands marked <see cref="AlwaysConfirm"/> ignore the user's setting.</summary>
+    public bool RequiresConfirmation(bool confirmDestructiveActions) =>
+        AlwaysConfirm || (confirmDestructiveActions && ConfirmationResourceKey is not null);
+}

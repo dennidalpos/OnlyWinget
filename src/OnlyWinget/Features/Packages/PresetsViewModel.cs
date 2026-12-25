@@ -63,7 +63,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
     public bool HasOperationResults => OperationResults.Count > 0;
     public bool IsEnabled(UiCommandId id) => Commands.TryGetValue(id, out var command) && command.IsEnabled;
     public OperationProgress? Progress => Workflow.State.OperationProgress;
-    public string? Error => Workflow.State.UserVisibleError;
 
     public async Task SetActivePresetAsync(string name)
     {
@@ -95,7 +94,7 @@ public sealed partial class PresetsViewModel : FeatureViewModel
 
     public async Task ExecuteAsync(UiCommand command, string source)
     {
-        if (command.ConfirmationResourceKey is { } confirmation && !await ConfirmAsync(command.LabelResourceKey, confirmation)) return;
+        if (!await (confirmationService ?? App.UiServices.Confirmation).ConfirmAsync(App.XamlRoot, command)) return;
         switch (command.Id)
         {
             case UiCommandId.AddPreset:
@@ -170,10 +169,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
 
     private PackageIdentity Package(string source) => new(PackageId.Value.Trim(), source.Trim());
     private static bool Validate(ValidatedField field) { field.Validate(); return field.IsValid; }
-    private Task<bool> ConfirmAsync(string title, string message) =>
-        confirmationService is not null && App.XamlRoot is { } rootWithService
-            ? confirmationService.ConfirmAsync(rootWithService, title, message)
-            : (App.XamlRoot is { } root ? App.UiServices.Confirmation.ConfirmAsync(root, title, message) : Task.FromResult(false));
 
     private async Task<bool> RunResultAsync(Func<CancellationToken, Task<ApplicationActionResult>> action)
     {
@@ -210,18 +205,19 @@ public sealed partial class PresetsViewModel : FeatureViewModel
                 await AutoSaveWorkspaceAsync();
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException) { Workflow.ReportExternalFailure(TextResources.Get("Error_PresetImportRead")); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { Workflow.ReportExternalFailure(AppPage.Presets, TextResources.Get("Error_PresetImportRead")); }
     }
 
     private async Task ExportAsync()
     {
         if (Workflow.State.ActivePreset is not { } active) return;
+        Workflow.BeginExternalOperation(AppPage.Presets);
         try
         {
             var picker = filePickerService ?? App.UiServices.FilePicker;
             await RunAsync(token => picker.PickAndWriteTextAsync(App.WindowId, PresetDocumentService.GetExportFileName(active.Name), ".json", "Preset_FileType", Workflow.ExportActivePreset(), token));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException) { Workflow.ReportExternalFailure(TextResources.Get("Error_PresetExportWrite")); }
+        catch (Exception exception) when (exception is not OperationCanceledException) { Workflow.ReportExternalFailure(AppPage.Presets, TextResources.Get("Error_PresetExportWrite")); }
     }
 
     public bool PrepareEditFields()
@@ -264,13 +260,10 @@ public sealed partial class PresetsViewModel : FeatureViewModel
         ActivePresetName = state.ActivePresetName;
         HeaderState = state.HeaderState;
         IsExecuting = state.IsExecuting;
-        PageState = !Workflow.State.Capabilities.CanUseWinget
-            ? FeatureState.Unavailable(Workflow.State.Capabilities.WingetUnavailableMessage)
-            : state.Error is not null
-            ? FeatureState.Error(state.Error)
-            : state.IsExecuting
+        PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWinget, Workflow.State.Capabilities.WingetUnavailableMessage)
+            ?? (state.IsExecuting
                 ? FeatureState.Ready
-                : EmptyState(state);
+                : EmptyState(state));
         PresetName.Validate();
         PackageId.Validate();
         OnPropertyChanged(nameof(Commands));

@@ -27,7 +27,7 @@ public sealed class OnlyWingetApplicationTests
         Assert.True(app.SetActivePreset("Second").Succeeded);
         store.FailSave = true;
         Assert.False((await app.SaveWorkspaceAsync(CancellationToken.None)).Succeeded);
-        Assert.Equal("Unable to save workspace.", app.State.UserVisibleError);
+        Assert.Equal("Unable to save workspace.", app.State.ErrorOn(AppPage.Home));
         Assert.Equal("Second", app.State.ActivePreset!.Name);
         var failedRestart = CreateApplication(workspaceStore: store);
         await failedRestart.LoadWorkspaceAsync(CancellationToken.None);
@@ -157,7 +157,7 @@ public sealed class OnlyWingetApplicationTests
         var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Contains("every selected update and revision", app.State.UserVisibleError);
+        Assert.Contains("every selected update and revision", app.State.ErrorOn(AppPage.WindowsUpdates));
         Assert.Equal(WingetProgressPhase.Failed, app.State.OperationProgress!.Phase);
     }
 
@@ -184,7 +184,7 @@ public sealed class OnlyWingetApplicationTests
         var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Equal("Later service failed.", app.State.UserVisibleError);
+        Assert.Equal("Later service failed.", app.State.ErrorOn(AppPage.WindowsUpdates));
         Assert.Equal(installed, Assert.Single(app.State.LastWindowsUpdateResults).Identity);
         Assert.Contains(app.State.Activity, entry => entry.Title == "Installed update" && entry.Severity == ActivitySeverity.Success);
         Assert.Contains(app.State.Activity, entry => entry.Title == "Restart required");
@@ -214,7 +214,7 @@ public sealed class OnlyWingetApplicationTests
 
         Assert.False(result.Succeeded);
         Assert.Equal(confirmed, result.IsCancelled);
-        Assert.Equal(confirmed ? "Operation cancelled." : "Its state is uncertain.", app.State.UserVisibleError);
+        Assert.Equal(confirmed ? "Operation cancelled." : "Its state is uncertain.", app.State.ErrorOn(AppPage.WindowsUpdates));
         Assert.Equal(installed, Assert.Single(app.State.LastWindowsUpdateResults).Identity);
         Assert.Contains(app.State.Activity, entry => entry.Title == "Installed update" && entry.Severity == ActivitySeverity.Success);
         Assert.Contains(app.State.Activity, entry => entry.Title == "Restart required");
@@ -287,7 +287,7 @@ public sealed class OnlyWingetApplicationTests
         var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Contains("Failed update", app.State.UserVisibleError);
+        Assert.Contains("Failed update", app.State.ErrorOn(AppPage.WindowsUpdates));
         Assert.Contains(app.State.Activity, entry => entry.Title == "Restart required");
     }
 
@@ -306,7 +306,7 @@ public sealed class OnlyWingetApplicationTests
         var result = await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Equal("Search failed.", app.State.UserVisibleError);
+        Assert.Equal("Search failed.", app.State.ErrorOn(AppPage.WindowsUpdates));
         Assert.Empty(app.State.LastWindowsUpdateResults);
         Assert.DoesNotContain(app.State.Activity, entry => entry.Title == "Restart required");
     }
@@ -335,11 +335,11 @@ public sealed class OnlyWingetApplicationTests
 
         app.ToggleAllWindowsUpdates();
         Assert.False((await app.InstallSelectedWindowsUpdatesAsync(new(), CancellationToken.None)).Succeeded);
-        Assert.Equal("Updates were not found.", app.State.UserVisibleError);
+        Assert.Equal("Updates were not found.", app.State.ErrorOn(AppPage.WindowsUpdates));
         AssertWarnings(2);
 
         Assert.False((await app.HideSelectedWindowsUpdatesAsync(true, new(), CancellationToken.None)).Succeeded);
-        Assert.Equal("Hide failed.", app.State.UserVisibleError);
+        Assert.Equal("Hide failed.", app.State.ErrorOn(AppPage.WindowsUpdates));
         AssertWarnings(3);
 
         void AssertWarnings(int operations)
@@ -361,7 +361,7 @@ public sealed class OnlyWingetApplicationTests
         var app = CreateApplication(workspaceStore: new FailingWorkspaceStore());
         await new ApplicationStartupOrchestrator(app).InitializeAsync(CancellationToken.None);
 
-        Assert.Contains("Workspace unavailable", app.State.UserVisibleError);
+        Assert.Contains("Workspace unavailable", app.State.ErrorOn(AppPage.Home));
         Assert.Null(app.State.Capabilities.IsSupportedOs);
         Assert.DoesNotContain(app.State.Activity, entry => entry.Title == "Workspace loaded");
     }
@@ -1121,7 +1121,7 @@ public sealed class OnlyWingetApplicationTests
         Assert.True(app.State.RefusedWhileBusy);
         Assert.Equal(1, notifications);
         Assert.Equal(ApplicationBusyState.Searching, app.State.BusyState);
-        Assert.Null(app.State.UserVisibleError);
+        Assert.Empty(app.State.PageErrors);
         Assert.Equal(before.Activity, app.State.Activity);
         Assert.Equal(before.OperationProgress, app.State.OperationProgress);
 
@@ -1622,7 +1622,7 @@ public sealed class OnlyWingetApplicationTests
         var result = await app.ApplyActivePresetAsync(PackageAction.Install, CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Null(app.State.UserVisibleError);
+        Assert.Empty(app.State.PageErrors);
         Assert.Contains(app.State.Activity, entry => entry.Severity == ActivitySeverity.Error && entry.Title == "Pkg.A");
     }
 
@@ -1856,7 +1856,7 @@ public sealed class OnlyWingetApplicationTests
         Assert.True(app.AddPreset("Draft").Succeeded);
         Assert.False((await app.SaveWorkspaceAsync(CancellationToken.None)).Succeeded);
         Assert.Equal("Draft", Assert.Single(app.State.Workspace.Presets).Name);
-        Assert.NotNull(app.State.UserVisibleError);
+        Assert.NotNull(app.State.ErrorOn(AppPage.Home));
         Assert.Empty((await store.LoadAsync(CancellationToken.None)).Presets);
         store.FailSave = false;
         Assert.True((await app.SaveWorkspaceAsync(CancellationToken.None)).Succeeded);
@@ -2058,7 +2058,7 @@ public sealed class OnlyWingetApplicationTests
             _ => await app.ResetSourcesAsync(CancellationToken.None)
         };
         Assert.False(result.Succeeded);
-        Assert.Contains("administrator", app.State.UserVisibleError, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("administrator", app.State.ErrorOn(AppPage.Sources), StringComparison.OrdinalIgnoreCase);
         Assert.All(sources.Calls, call => Assert.Equal("list", call));
         var presentation = PresentationStateMapper.ToSourceState(app.State);
         Assert.False(presentation.Commands.Single(c => c.Id == UiCommandId.AddSource).IsEnabled);
@@ -2396,10 +2396,10 @@ public sealed class OnlyWingetApplicationTests
         if (!scanSucceeds)
         {
             Assert.Equal(failedPackage, Assert.Single(app.State.Updates).Package);
-            var scanError = app.State.UserVisibleError;
+            var scanError = app.State.ErrorOn(AppPage.WingetUpdates);
             Assert.NotNull(scanError);
             app.ToggleAllUpdates();
-            Assert.Equal(scanError, app.State.UserVisibleError);
+            Assert.Equal(scanError, app.State.ErrorOn(AppPage.WingetUpdates));
         }
         app.SetUpdatesSelection([successPackage], false);
         app.SetUpdatesSelection([failedPackage], true);
@@ -2650,6 +2650,31 @@ public sealed class OnlyWingetApplicationTests
             Assert.Single(PresentationStateMapper.ToUpdatesState(app.State).Updates).Status);
     }
 
+    [Fact]
+    public async Task PackageOperationCancelledBeforeAnyProgressIsNotAPageError()
+    {
+        var package = new PackageIdentity("Google.Chrome", "winget");
+        var resolver = new StubPackageResolver(new PackageResolution(package, "Google Chrome", "159.0", null, true, null))
+        {
+            BlockingInstalledPackageId = package.Id
+        };
+        var app = CreateApplication(resolver: resolver,
+            updates: new StubUpdateLoader(new PackageUpdate(package, "Google Chrome", "158.0", "159.0")));
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        await app.RefreshUpdatesAsync(CancellationToken.None);
+        app.ToggleAllUpdates();
+
+        var operation = app.ApplySelectedUpdatesAsync(CancellationToken.None);
+        await resolver.InstalledCheckStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        app.CancelCurrentOperation();
+        var result = await operation;
+
+        Assert.True(result.IsCancelled);
+        Assert.Null(app.State.OperationProgress);
+        Assert.Null(app.State.ErrorOn(AppPage.WingetUpdates));
+    }
+
     private static StubPackageResolver ReinstallNameResolver() => new(
         new PackageResolution(new PackageIdentity("Google.Chrome", "winget"), "Google Chrome", "159.0", "Google LLC", true, null));
 
@@ -2722,6 +2747,148 @@ public sealed class OnlyWingetApplicationTests
         }
     }
 
+    [Fact]
+    public async Task AnErrorIsShownOnlyOnThePageOfTheFailedOperation()
+    {
+        var package = new PackageIdentity("Missing.App", "winget");
+        var none = CancellationToken.None;
+        // The services fail, nothing is selected and the package does not exist: every request fails.
+        (AppPage Page, Func<OnlyWingetApplication, Task> Fail)[] cases =
+        [
+            (AppPage.Search, app => app.SearchAsync("App", none)),
+            (AppPage.Presets, app => app.AddPackageToActivePresetAsync(package, none)),
+            (AppPage.Presets, app => app.ReplacePackageInActivePresetAsync(package, package, none)),
+            (AppPage.Presets, app => app.AddPackagesToActivePresetAsync([package], none)),
+            (AppPage.Presets, app => app.ImportPresetAsync("not json", none)),
+            (AppPage.Presets, app => Task.FromResult(app.SetActivePreset("Missing"))),
+            (AppPage.Presets, app => app.ApplyActivePresetAsync(PackageAction.Uninstall, none)),
+            (AppPage.WingetUpdates, app => app.RefreshUpdatesAsync(none)),
+            (AppPage.WingetUpdates, app => app.ApplySelectedUpdatesAsync(none)),
+            (AppPage.WindowsUpdates, app => app.InstallSelectedWindowsUpdatesAsync(new(), none)),
+            (AppPage.WindowsUpdates, app => app.HideSelectedWindowsUpdatesAsync(true, new(), none)),
+            (AppPage.WindowsUpdates, app => app.ScheduleRestartAsync(TimeSpan.Zero, AppPage.WindowsUpdates, none)),
+            (AppPage.WindowsUpdateHistory, app => app.ScheduleRestartAsync(TimeSpan.Zero, AppPage.WindowsUpdateHistory, none)),
+            (AppPage.WindowsUpdateHistory, app => app.LoadWindowsUpdateHistoryAsync(none)),
+            (AppPage.WindowsUpdateHistory, app => app.UninstallHistoryUpdatesAsync(none)),
+            (AppPage.Sources, app => app.RemoveSourceAsync("winget", none)),
+            (AppPage.Activity, app => Task.FromResult(app.ReportExternalFailure(AppPage.Activity, "Export failed.")))
+        ];
+
+        for (var index = 0; index < cases.Length; index++)
+        {
+            var (page, fail) = cases[index];
+            var search = new StubPackageSearch();
+            search.FailingSources.Add("winget");
+            var updates = new StubUpdateLoader();
+            updates.FailingSources.Add("winget");
+            updates.FailingSources.Add("msstore");
+            var sources = new StubSourceService(new WingetSource("winget", "https://cdn.winget.microsoft.com/cache", WingetSourceStatus.Available));
+            sources.FailingRemoveSources.Add("winget");
+            var app = CreateApplication(search: search, resolver: new StubPackageResolver { FailResolution = true }, updates: updates,
+                sources: sources, restartService: new RejectingRestartService(),
+                updateManagement: new StubWindowsUpdateManagementService(
+                    WindowsUpdateOperationOutcome<WindowsUpdateInstallResult>.Failure(new("Hide failed."), string.Empty)));
+            await app.RefreshCapabilitiesAsync(none);
+            await app.RefreshSourcesAsync(none);
+            app.AddPreset("Dev");
+
+            await fail(app);
+
+            Assert.True(app.State.PageErrors.Keys.SequenceEqual([page]),
+                $"Case {index}: expected {page}, got [{string.Join(", ", app.State.PageErrors)}]");
+            Assert.Contains(app.State.Activity, entry => entry.Severity == ActivitySeverity.Error);
+            var shown = PresentationStateMapper.FromApplicationState(app.State);
+            var history = PresentationStateMapper.ToWindowsUpdateHistoryState(app.State);
+            (AppPage Page, string? Error)[] pages =
+            [
+                (AppPage.Home, shown.Dashboard.Error), (AppPage.Presets, shown.Presets.Error), (AppPage.Search, shown.Search.Error),
+                (AppPage.WingetUpdates, shown.Updates.Error), (AppPage.WindowsUpdates, shown.WindowsUpdates.Error),
+                (AppPage.WindowsUpdateHistory, history.Error), (AppPage.Sources, shown.Sources.Error), (AppPage.Activity, shown.Activity.Error)
+            ];
+            Assert.All(pages, entry => Assert.Equal(entry.Page == page, entry.Error is not null));
+        }
+    }
+
+    [Fact]
+    public async Task AnErrorWithoutAPageIsShownEverywhereUntilTheNextOperation()
+    {
+        var store = new MemoryWorkspaceStore { FailSave = true };
+        var app = CreateApplication(workspaceStore: store);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+
+        Assert.False((await app.SaveWorkspaceAsync(CancellationToken.None, AppPage.Search)).Succeeded);
+
+        Assert.Equal([AppPage.Home], app.State.PageErrors.Keys);
+        Assert.All(Enum.GetValues<AppPage>(), page => Assert.Equal("Unable to save workspace.", app.State.ErrorOn(page)));
+
+        Assert.True((await app.RefreshSourcesAsync(CancellationToken.None)).Succeeded);
+        Assert.Empty(app.State.PageErrors);
+    }
+
+    [Fact]
+    public async Task AnErrorStaysUntilTheNextOperationOfItsOwnPage()
+    {
+        var search = new StubPackageSearch();
+        search.FailingSources.Add("winget");
+        var app = CreateApplication(search: search);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        Assert.False((await app.SearchAsync("App", CancellationToken.None)).Succeeded);
+        var error = app.State.ErrorOn(AppPage.Search);
+        Assert.NotNull(error);
+
+        Assert.True((await app.RefreshSourcesAsync(CancellationToken.None)).Succeeded);
+        Assert.True(app.AddPreset("Dev").Succeeded);
+        Assert.True((await app.SaveWorkspaceAsync(CancellationToken.None)).Succeeded);
+        Assert.False(app.SetActivePreset("Missing").Succeeded);
+        Assert.Equal(error, app.State.ErrorOn(AppPage.Search));
+
+        search.FailingSources.Clear();
+        Assert.True((await app.SearchAsync("App", CancellationToken.None)).Succeeded);
+        Assert.Null(app.State.ErrorOn(AppPage.Search));
+        Assert.NotNull(app.State.ErrorOn(AppPage.Presets));
+    }
+
+    [Fact]
+    public async Task AnExternalFailureDoesNotTouchTheRunningOperation()
+    {
+        var search = new BlockingPackageSearch();
+        var app = CreateApplication(search: search);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        var running = app.SearchAsync("App", CancellationToken.None);
+        await search.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var before = app.State;
+
+        app.ReportExternalFailure(AppPage.Presets, "Export failed.");
+
+        Assert.Equal("Export failed.", app.State.ErrorOn(AppPage.Presets));
+        Assert.Null(app.State.ErrorOn(AppPage.Search));
+        Assert.Equal(before.BusyState, app.State.BusyState);
+        Assert.Equal(before.OperationProgress, app.State.OperationProgress);
+        app.CancelCurrentOperation();
+        Assert.True((await running).IsCancelled);
+        Assert.Equal("Export failed.", app.State.ErrorOn(AppPage.Presets));
+
+        app.BeginExternalOperation(AppPage.Presets);
+        Assert.Null(app.State.ErrorOn(AppPage.Presets));
+        Assert.NotNull(app.State.ErrorOn(AppPage.Search));
+    }
+
+    [Fact]
+    public async Task ANewErrorOfTheSourcesPageIsNotHiddenByTheLastListError()
+    {
+        var app = CreateDefaultApplication();
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        var state = app.State with { SourceError = new ClassifiedWingetError(WingetErrorKind.SourceUnavailable, "Old list error.") };
+
+        Assert.Equal("Old list error.", PresentationStateMapper.ToSourceState(state).Error);
+        Assert.Equal("New error.", PresentationStateMapper.ToSourceState(state with
+        {
+            PageErrors = new Dictionary<AppPage, string> { [AppPage.Sources] = "New error." }
+        }).Error);
+    }
+
     private static OnlyWingetApplication CreateApplication(
         SystemCapabilities? capabilities = null,
         IPackageSearchService? search = null,
@@ -2734,7 +2901,8 @@ public sealed class OnlyWingetApplicationTests
         ISystemCapabilityService? capabilityService = null,
         IWorkspaceStore? workspaceStore = null,
         TimeProvider? timeProvider = null,
-        IWindowsUpdateManagementService? updateManagement = null)
+        IWindowsUpdateManagementService? updateManagement = null,
+        ISystemRestartService? restartService = null)
     {
         return new OnlyWingetApplication(
             workspaceStore ?? new MemoryWorkspaceStore(),
@@ -2747,7 +2915,15 @@ public sealed class OnlyWingetApplicationTests
             executor ?? new RecordingOperationExecutor(new OperationExecutionSummary([])),
             timeProvider,
             sourcePreferenceStore: sourcePreferences,
-            updateManagement: updateManagement);
+            updateManagement: updateManagement,
+            restartService: restartService);
+    }
+
+    private sealed class RejectingRestartService : ISystemRestartService
+    {
+        public bool IsRestartPending() => true;
+        public Task<bool> ScheduleRestartAsync(TimeSpan delay, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> CancelRestartAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     }
 
     private sealed class MemoryWorkspaceStore : IWorkspaceStore

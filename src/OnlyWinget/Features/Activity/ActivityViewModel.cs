@@ -11,6 +11,7 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
     : FeatureViewModel(dispatch, workflow)
 {
     private IReadOnlyList<ActivityRow> allEntries = [];
+    private string? error;
     private string query = string.Empty;
     private string severity = "all";
     private string category = "all";
@@ -58,6 +59,7 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
     {
         var state = PresentationStateMapper.ToActivityState(Workflow.State);
         allEntries = state.Entries;
+        error = state.Error;
         Commands = state.Commands;
         OnPropertyChanged(nameof(Commands));
         ApplyFilter();
@@ -76,7 +78,9 @@ public sealed partial class ActivityViewModel(Action<Action> dispatch, OnlyWinge
             .ToArray();
         // Replacing equal content would lose the scroll position and the selected text.
         if (!Days.SequenceEqual(days)) Days.ReplaceWith(days);
-        PageState = days.Length != 0
+        PageState = error is not null
+            ? FeatureState.Error(error)
+            : days.Length != 0
             ? FeatureState.Ready
             : FeatureState.Empty(TextResources.Get(allEntries.Count == 0 ? "Empty_Activity" : "Empty_ActivityFiltered"));
     }

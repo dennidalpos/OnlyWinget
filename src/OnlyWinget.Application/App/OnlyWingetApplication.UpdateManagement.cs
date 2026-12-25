@@ -21,6 +21,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.LoadingWindowsUpdateHistory,
+                AppPage.WindowsUpdateHistory,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -52,10 +53,10 @@ public sealed partial class OnlyWingetApplication
         && !string.IsNullOrWhiteSpace(entry.UpdateId)
         && entry.Classification != WindowsUpdateClassification.Definition;
 
-    public ApplicationActionResult ToggleAllHistoryUpdates() => Run(historySelection.ToggleAll);
+    public ApplicationActionResult ToggleAllHistoryUpdates() => Run(AppPage.WindowsUpdateHistory, historySelection.ToggleAll);
 
     public ApplicationActionResult SetHistoryUpdatesSelection(IEnumerable<WindowsUpdateIdentity> updates, bool isSelected) =>
-        Run(() => { foreach (var update in updates) historySelection.SetSelected(update, isSelected); });
+        Run(AppPage.WindowsUpdateHistory, () => { foreach (var update in updates) historySelection.SetSelected(update, isSelected); });
 
     public async Task<ApplicationActionResult> HideSelectedWindowsUpdatesAsync(
         bool hidden,
@@ -69,6 +70,7 @@ public sealed partial class OnlyWingetApplication
         });
         return await RunAsync(
                 ApplicationBusyState.ManagingWindowsUpdates,
+                AppPage.WindowsUpdates,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -100,6 +102,7 @@ public sealed partial class OnlyWingetApplication
         var selected = ReadState(() => historySelection.Selected.ToArray());
         return await RunAsync(
                 ApplicationBusyState.ManagingWindowsUpdates,
+                AppPage.WindowsUpdateHistory,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -148,21 +151,28 @@ public sealed partial class OnlyWingetApplication
         NotifyStateChanged();
     }
 
-    public async Task<ApplicationActionResult> ScheduleRestartAsync(TimeSpan delay, CancellationToken cancellationToken)
+    public async Task<ApplicationActionResult> ScheduleRestartAsync(TimeSpan delay, AppPage page, CancellationToken cancellationToken)
     {
         if (restartService is null)
         {
-            return ApplicationActionResult.Failure(UserText("Error_RestartUnavailable", "Restart is not available on this system."));
+            return Fail(UserText("Error_RestartUnavailable", "Restart is not available on this system."), page);
         }
 
+        var rejected = UserText("Error_RestartRejected", "Windows did not accept the restart request.");
         var scheduled = await restartService.ScheduleRestartAsync(delay, cancellationToken).ConfigureAwait(false);
         AddActivity(
             ActivityCategory.WindowsUpdate, scheduled ? ActivitySeverity.Warning : ActivitySeverity.Error,
             scheduled ? UserText("Activity_RestartScheduled", "Restart scheduled") : UserText("Activity_RestartFailed", "Restart failed"),
             scheduled
                 ? FormatUserText("Activity_RestartCountdown", "Windows will restart in {0} second(s). Cancel it from the Windows Update page.", (int)delay.TotalSeconds)
-                : UserText("Error_RestartRejected", "Windows did not accept the restart request."));
-        return scheduled ? ApplicationActionResult.Success : ApplicationActionResult.Failure(UserText("Error_RestartRejected", "Windows did not accept the restart request."));
+                : rejected);
+        UpdateState(() =>
+        {
+            ClearErrors(page);
+            if (!scheduled) pageErrors[page] = rejected;
+        });
+        NotifyStateChanged();
+        return scheduled ? ApplicationActionResult.Success : ApplicationActionResult.Failure(rejected);
     }
 
     public async Task<ApplicationActionResult> CancelRestartAsync(CancellationToken cancellationToken)

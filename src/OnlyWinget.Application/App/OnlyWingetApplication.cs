@@ -68,7 +68,7 @@ public sealed partial class OnlyWingetApplication(
     private ApplicationBusyState busyState;
     private SystemCapabilities capabilities = SystemCapabilities.Unknown;
     private ClassifiedWingetError? sourceError;
-    private string? userVisibleError;
+    private readonly Dictionary<AppPage, string> pageErrors = [];
     private OperationProgress? operationProgress;
     private bool refusedWhileBusy;
     private readonly SemaphoreSlim operationGate = new(1, 1);
@@ -114,7 +114,7 @@ public sealed partial class OnlyWingetApplication(
                 lastOperationResults.ToArray(),
                 operationProgress,
                 busyState,
-                userVisibleError,
+                new Dictionary<AppPage, string>(pageErrors),
                 windowsUpdateHistory.ToArray(),
                 historySelection.Selected.ToArray(),
                 historySelection.HeaderState,
@@ -162,12 +162,18 @@ public sealed partial class OnlyWingetApplication(
         return ApplicationActionResult.Failure(UserText("Error_OperationInProgress", "Another operation is already in progress."));
     }
 
+    /// <summary>
+    /// Runs one guarded operation for the page that started it. Its error goes to that page, or to
+    /// <paramref name="errorPage"/> when it does not belong there.
+    /// </summary>
     private async Task<ApplicationActionResult> RunAsync(
         ApplicationBusyState state,
+        AppPage page,
         CancellationToken cancellationToken,
         Func<CancellationToken, Task> action,
         string fallbackError,
-        bool waitForTurn = false)
+        bool waitForTurn = false,
+        AppPage? errorPage = null)
     {
         if (waitForTurn)
         {
@@ -193,7 +199,7 @@ public sealed partial class OnlyWingetApplication(
             {
                 currentOperationCts = operationCts;
                 busyState = state;
-                userVisibleError = null;
+                ClearErrors(page);
                 operationProgress = null;
                 refusedWhileBusy = false;
             });
@@ -210,7 +216,7 @@ public sealed partial class OnlyWingetApplication(
             MarkProgressFailed();
             Logger?.Invoke(AppLogLevel.Information, $"Operation {state} was cancelled.", "RunAsync");
             appLogger?.LogInformation("Operation {State} was cancelled.", state);
-            return Fail("Operation cancelled.", state) with { IsCancelled = true };
+            return Fail("Operation cancelled.", errorPage ?? page, state, isCancelled: true) with { IsCancelled = true };
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
         {
@@ -219,7 +225,7 @@ public sealed partial class OnlyWingetApplication(
             // Expected, user-facing failures (not found, winget exit codes) carry their detail in the message;
             // the stack trace only added noise. Unexpected exceptions are still logged in full below.
             appLogger?.LogWarning("Operation {State} failed: {Message}", state, exception.Message);
-            return Fail(exception.Message, state);
+            return Fail(exception.Message, errorPage ?? page, state);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -227,7 +233,7 @@ public sealed partial class OnlyWingetApplication(
             ExceptionLogger?.Invoke("OnlyWingetApplication.RunAsync", exception);
             Logger?.Invoke(AppLogLevel.Error, $"Operation {state} failed: {exception}", "RunAsync");
             appLogger?.LogError(exception, "Operation {State} failed.", state);
-            return Fail(fallbackError, state);
+            return Fail(fallbackError, errorPage ?? page, state);
         }
         finally
         {
@@ -243,7 +249,7 @@ public sealed partial class OnlyWingetApplication(
         }
     }
 
-    private ApplicationActionResult Run(Action action, bool requiresIdle = false)
+    private ApplicationActionResult Run(AppPage page, Action action, bool requiresIdle = false)
     {
         if (requiresIdle && !operationGate.Wait(0))
         {
@@ -253,14 +259,14 @@ public sealed partial class OnlyWingetApplication(
         {
             UpdateState(() =>
             {
-                if (requiresIdle) userVisibleError = null;
+                if (requiresIdle) ClearErrors(page);
                 action();
             });
             return ApplicationActionResult.Success;
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
         {
-            return Fail(exception.Message, ApplicationBusyState.Idle);
+            return Fail(exception.Message, page);
         }
         finally
         {
@@ -304,9 +310,16 @@ public sealed partial class OnlyWingetApplication(
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private ApplicationActionResult ToggleSelection<TKey>(SelectionState<TKey> selection, TKey key)
+    private ApplicationActionResult ToggleSelection<TKey>(AppPage page, SelectionState<TKey> selection, TKey key)
         where TKey : notnull =>
-        Run(() => selection.Toggle(key));
+        Run(page, () => selection.Toggle(key));
+
+    // Other pages keep their error: the user may not have seen it yet.
+    private void ClearErrors(AppPage page)
+    {
+        pageErrors.Remove(page);
+        pageErrors.Remove(AppPage.Home);
+    }
 
     private void RequireWinget()
     {
@@ -326,12 +339,21 @@ public sealed partial class OnlyWingetApplication(
         }
     }
 
-    private ApplicationActionResult Fail(string error, ApplicationBusyState state = ApplicationBusyState.Idle)
+    private ApplicationActionResult Fail(
+        string error,
+        AppPage page,
+        ApplicationBusyState state = ApplicationBusyState.Idle,
+        bool isCancelled = false)
     {
-        if (state != ApplicationBusyState.ExecutingOperation)
+        UpdateState(() =>
         {
-            UpdateState(() => userVisibleError = error);
-        }
+            // The operation tracker shows a failed package operation, but only once it has reported progress.
+            // One cancelled before that has done nothing: it is not an error for the page.
+            if (state != ApplicationBusyState.ExecutingOperation || (operationProgress is null && !isCancelled))
+            {
+                pageErrors[page] = error;
+            }
+        });
         var category = state switch
         {
             ApplicationBusyState.LoadingWorkspace or ApplicationBusyState.SavingWorkspace => ActivityCategory.Presets,

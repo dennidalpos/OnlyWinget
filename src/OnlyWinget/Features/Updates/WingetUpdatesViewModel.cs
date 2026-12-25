@@ -33,8 +33,7 @@ public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, Only
     public bool IsBusy => IsLoading || IsExecuting;
     public bool HasOperationResults => OperationResults.Count > 0;
     public string ProgressText => OperationProgressFormatter.FormatProgressText(Progress, TextResources.Get);
-    public bool ShouldInitialRefresh => Workflow.State.Updates.Count == 0 && Workflow.State.BusyState == ApplicationBusyState.Idle;
-    public string? Error => Workflow.State.UserVisibleError;
+    public bool ShouldInitialRefresh => Workflow.State.Capabilities.CanUseWinget && Workflow.State.Updates.Count == 0 && Workflow.State.BusyState == ApplicationBusyState.Idle;
     public bool IsEnabled(UiCommandId id) => Commands.TryGetValue(id, out var command) && command.IsEnabled;
     public void ToggleAll() => Workflow.ToggleAllUpdates();
     public void Toggle(UpdateRow row) => Workflow.ToggleUpdate(new PackageIdentity(row.PackageId, row.Source));
@@ -77,13 +76,10 @@ public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, Only
         IsExecuting = state.IsExecuting;
         HeaderState = state.HeaderState;
         Progress = Workflow.State.OperationProgress;
-        PageState = !Workflow.State.Capabilities.CanUseWinget
-            ? FeatureState.Unavailable(Workflow.State.Capabilities.WingetUnavailableMessage)
-            : state.Error is not null
-            ? FeatureState.Error(state.Error)
-            : state.Updates.Count == 0 && !state.IsLoading && !state.IsExecuting
+        PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWinget, Workflow.State.Capabilities.WingetUnavailableMessage)
+            ?? (state.Updates.Count == 0 && !state.IsLoading && !state.IsExecuting
                 ? FeatureState.Empty(TextResources.Get("Empty_Updates"))
-                : FeatureState.Ready;
+                : FeatureState.Ready);
         OnPropertyChanged(nameof(Commands));
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(IsBusy));

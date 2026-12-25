@@ -1,8 +1,6 @@
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
+using OnlyWinget.Presentation;
 
 namespace OnlyWinget.Controls;
 
@@ -76,42 +74,14 @@ public sealed partial class StatusBadgeControl : UserControl
 
     private void ApplySeverityTheme(BadgeSeverity severity)
     {
-        switch (severity)
+        var name = severity switch
         {
-            case BadgeSeverity.Error:
-                var criticalBrush = GetThemeBrush("SystemFillColorCriticalBrush");
-                BadgeBorder.ClearValue(Border.BackgroundProperty);
-                BadgeBorder.BorderBrush = criticalBrush;
-                BadgeText.Foreground = criticalBrush;
-                BadgeIcon.Foreground = criticalBrush;
-                break;
-            case BadgeSeverity.Warning:
-                var attentionBrush = GetThemeBrush("SystemFillColorAttentionBrush");
-                BadgeBorder.ClearValue(Border.BackgroundProperty);
-                BadgeBorder.BorderBrush = attentionBrush;
-                BadgeText.Foreground = attentionBrush;
-                BadgeIcon.Foreground = attentionBrush;
-                break;
-            case BadgeSeverity.Success:
-            case BadgeSeverity.Info:
-            case BadgeSeverity.Neutral:
-            default:
-                BadgeBorder.ClearValue(Border.BackgroundProperty);
-                BadgeBorder.ClearValue(Border.BorderBrushProperty);
-                BadgeText.ClearValue(TextBlock.ForegroundProperty);
-                BadgeIcon.ClearValue(FontIcon.ForegroundProperty);
-                break;
-        }
-    }
-
-    private static Brush GetThemeBrush(string key)
-    {
-        if (global::Microsoft.UI.Xaml.Application.Current?.Resources != null &&
-            global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(key, out var resource) &&
-            resource is Brush brush)
-        {
-            return brush;
-        }
-        return new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            BadgeSeverity.Error => "Critical",
+            BadgeSeverity.Warning => "Attention",
+            _ => "Secondary"
+        };
+        BadgeBorder.Style = (Style)Resources[$"{name}BadgeStyle"];
+        BadgeText.Style = PresentationValues.GetStyle($"{name}CaptionTextBlockStyle");
+        BadgeIcon.Style = PresentationValues.GetStyle($"{name}IconStyle");
     }
 }

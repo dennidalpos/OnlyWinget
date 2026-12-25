@@ -10,6 +10,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.ManagingSources,
+                AppPage.Sources,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -86,6 +87,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.ManagingSources,
+                AppPage.Sources,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -131,6 +133,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.ManagingSources,
+                AppPage.Sources,
                 callerCancellationToken,
                 async cancellationToken =>
                 {

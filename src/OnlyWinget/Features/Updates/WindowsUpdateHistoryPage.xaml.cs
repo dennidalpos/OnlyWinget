@@ -65,11 +65,7 @@ public sealed partial class WindowsUpdateHistoryPage : UserControl
     private async void OnCommandInvoked(object? sender, UiCommandInvokedEventArgs args)
     {
         var command = args.Command;
-        if (command.ConfirmationResourceKey is { } confirmation && XamlRoot is { } root &&
-            !await App.UiServices.Confirmation.ConfirmAsync(root, command.LabelResourceKey, confirmation))
-        {
-            return;
-        }
+        if (!await App.UiServices.Confirmation.ConfirmAsync(XamlRoot, command)) return;
 
         switch (command.Id)
         {

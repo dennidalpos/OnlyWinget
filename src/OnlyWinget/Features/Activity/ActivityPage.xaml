@@ -78,10 +78,10 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="4" CornerRadius="2" VerticalAlignment="Stretch" Background="{x:Bind presentation:PresentationValues.SeverityBrush(Severity), Mode=OneTime}" />
+                                    <Border Width="4" CornerRadius="2" VerticalAlignment="Stretch" Style="{x:Bind presentation:PresentationValues.SeverityStripStyle(Severity), Mode=OneTime}" />
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind TimestampDisplay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{x:Bind activity:ActivityViewModel.LocalizeSeverity(Severity), Mode=OneTime}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{x:Bind presentation:PresentationValues.SeverityBrush(Severity), Mode=OneTime}" />
+                                        <TextBlock Text="{x:Bind activity:ActivityViewModel.LocalizeSeverity(Severity), Mode=OneTime}" Style="{x:Bind presentation:PresentationValues.SeverityCaptionStyle(Severity), Mode=OneTime}" FontWeight="SemiBold" />
                                         <TextBlock Text="{x:Bind activity:ActivityViewModel.LocalizeCategory(Category), Mode=OneTime}"
                                             Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

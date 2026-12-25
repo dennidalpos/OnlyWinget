@@ -18,6 +18,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.RefreshingUpdates,
+                AppPage.WingetUpdates,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -82,12 +83,12 @@ public sealed partial class OnlyWingetApplication
             .ConfigureAwait(false);
     }
 
-    public ApplicationActionResult ToggleUpdate(PackageIdentity package) => ToggleSelection(updateSelection, package);
+    public ApplicationActionResult ToggleUpdate(PackageIdentity package) => ToggleSelection(AppPage.WingetUpdates, updateSelection, package);
 
-    public ApplicationActionResult ToggleAllUpdates() => Run(updateSelection.ToggleAll);
+    public ApplicationActionResult ToggleAllUpdates() => Run(AppPage.WingetUpdates, updateSelection.ToggleAll);
 
     public ApplicationActionResult SetUpdatesSelection(IEnumerable<PackageIdentity> packages, bool isSelected) =>
-        Run(() => { foreach (var p in packages) updateSelection.SetSelected(p, isSelected); });
+        Run(AppPage.WingetUpdates, () => { foreach (var p in packages) updateSelection.SetSelected(p, isSelected); });
 
     public Task<ApplicationActionResult> ApplySelectedUpdatesAsync(
         CancellationToken cancellationToken,
@@ -109,7 +110,7 @@ public sealed partial class OnlyWingetApplication
             : updateSelection.Selected.Select(package => new PackageSelection(package, PackageAction.Upgrade,
                 updates.FirstOrDefault(update => update.Package.Equals(package))?.Name)).ToArray());
         return ExecutePlanAsync(new OperationPlan(all ? "All updates" : "Selected updates", selections),
-            cancellationToken, progress);
+            AppPage.WingetUpdates, cancellationToken, progress);
     }
 
     /// <summary>Packages whose last upgrade failed because winget cannot upgrade across installer technologies.</summary>
@@ -128,7 +129,7 @@ public sealed partial class OnlyWingetApplication
     public Task<ApplicationActionResult> ReinstallSelectedUpdatesAsync(
         CancellationToken cancellationToken,
         IProgress<OperationProgress>? progress = null) =>
-        RunAsync(ApplicationBusyState.ExecutingOperation, cancellationToken, async token =>
+        RunAsync(ApplicationBusyState.ExecutingOperation, AppPage.WingetUpdates, cancellationToken, async token =>
         {
             RequireWinget();
             var targets = ReadState(() =>
@@ -289,6 +290,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.ScanningWindowsUpdates,
+                AppPage.WindowsUpdates,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -316,12 +318,12 @@ public sealed partial class OnlyWingetApplication
     }
 
     public ApplicationActionResult ToggleWindowsUpdate(WindowsUpdateIdentity update) =>
-        ToggleSelection(windowsUpdateSelection, update);
+        ToggleSelection(AppPage.WindowsUpdates, windowsUpdateSelection, update);
 
-    public ApplicationActionResult ToggleAllWindowsUpdates() => Run(windowsUpdateSelection.ToggleAll);
+    public ApplicationActionResult ToggleAllWindowsUpdates() => Run(AppPage.WindowsUpdates, windowsUpdateSelection.ToggleAll);
 
     public ApplicationActionResult SetWindowsUpdatesSelection(IEnumerable<WindowsUpdateIdentity> updates, bool isSelected) =>
-        Run(() => { foreach (var u in updates) windowsUpdateSelection.SetSelected(u, isSelected); });
+        Run(AppPage.WindowsUpdates, () => { foreach (var u in updates) windowsUpdateSelection.SetSelected(u, isSelected); });
 
     public Task<ApplicationActionResult> InstallSelectedWindowsUpdatesAsync(
         WindowsUpdateOptions options,
@@ -343,6 +345,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.InstallingWindowsUpdates,
+                AppPage.WindowsUpdates,
                 callerCancellationToken,
                 async cancellationToken =>
                 {

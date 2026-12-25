@@ -81,6 +81,30 @@ public sealed class PresentationStateMapperTests
     }
 
     [Fact]
+    public void OnlyRestartAndInstallAllAskForConfirmationWhenTheSettingIsOff()
+    {
+        var state = CreateApp().State;
+        var commands = PresentationStateMapper.ToPresetsState(state).Commands
+            .Concat(PresentationStateMapper.ToSearchState(state).Commands)
+            .Concat(PresentationStateMapper.ToUpdatesState(state).Commands)
+            .Concat(PresentationStateMapper.ToWindowsUpdateState(state).Commands)
+            .Concat(PresentationStateMapper.ToWindowsUpdateHistoryState(state).Commands)
+            .Concat(PresentationStateMapper.ToSourceState(state).Commands)
+            .Concat(PresentationStateMapper.ToActivityState(state).Commands)
+            .ToArray();
+
+        // Restart is on both the Windows Update page and its History.
+        UiCommandId[] always = [UiCommandId.ApplyAllUpdates, UiCommandId.InstallAllWindowsUpdates, UiCommandId.RestartWindows, UiCommandId.RestartWindows];
+        Assert.Equal(always.Order(), commands.Where(command => command.RequiresConfirmation(false)).Select(command => command.Id).Order());
+
+        UiCommandId[] optional = [UiCommandId.RemovePreset, UiCommandId.UninstallPreset, UiCommandId.ReinstallUpdates,
+            UiCommandId.HideWindowsUpdates, UiCommandId.UninstallWindowsUpdates, UiCommandId.RemoveSource,
+            UiCommandId.ResetSources, UiCommandId.ClearActivity];
+        Assert.Equal(always.Concat(optional).Order(), commands.Where(command => command.RequiresConfirmation(true)).Select(command => command.Id).Order());
+        Assert.All(commands.Where(command => command.AlwaysConfirm), command => Assert.NotNull(command.ConfirmationResourceKey));
+    }
+
+    [Fact]
     public void FromApplicationStateThrowsOnNull()
     {
         Assert.Throws<ArgumentNullException>(() => PresentationStateMapper.FromApplicationState(null!));

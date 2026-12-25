@@ -12,6 +12,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.Searching,
+                AppPage.Search,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -74,17 +75,18 @@ public sealed partial class OnlyWingetApplication
             .ConfigureAwait(false);
     }
 
-    public ApplicationActionResult ToggleSearchResult(PackageIdentity package) => ToggleSelection(searchSelection, package);
+    public ApplicationActionResult ToggleSearchResult(PackageIdentity package) => ToggleSelection(AppPage.Search, searchSelection, package);
 
-    public ApplicationActionResult ToggleAllSearchResults() => Run(searchSelection.ToggleAll);
+    public ApplicationActionResult ToggleAllSearchResults() => Run(AppPage.Search, searchSelection.ToggleAll);
 
     public ApplicationActionResult SetSearchResultsSelection(IEnumerable<PackageIdentity> packages, bool isSelected) =>
-        Run(() => { foreach (var p in packages) searchSelection.SetSelected(p, isSelected); });
+        Run(AppPage.Search, () => { foreach (var p in packages) searchSelection.SetSelected(p, isSelected); });
 
     public async Task<ApplicationActionResult> AddSelectedSearchResultsToActivePresetAsync(CancellationToken callerCancellationToken)
     {
         return await RunAsync(
                 ApplicationBusyState.Searching,
+                AppPage.Search,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -127,13 +129,14 @@ public sealed partial class OnlyWingetApplication
 
         var selections = selected.Select(p => new PackageSelection(p, PackageAction.Install)).ToArray();
         var plan = new OperationPlan("Direct Search Install", selections);
-        return await ExecutePlanAsync(plan, callerCancellationToken, progress).ConfigureAwait(false);
+        return await ExecutePlanAsync(plan, AppPage.Search, callerCancellationToken, progress).ConfigureAwait(false);
     }
 
     public async Task<ApplicationActionResult> RefreshWorkspacePackageMetadataAsync(CancellationToken callerCancellationToken)
     {
         return await RunAsync(
                 ApplicationBusyState.ValidatingPackages,
+                AppPage.Home,
                 callerCancellationToken,
                 async cancellationToken =>
                 {

@@ -11,6 +11,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.LoadingWorkspace,
+                AppPage.Home,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -30,10 +31,17 @@ public sealed partial class OnlyWingetApplication
             .ConfigureAwait(false);
     }
 
-    public async Task<ApplicationActionResult> SaveWorkspaceAsync(CancellationToken callerCancellationToken)
+    /// <summary>
+    /// Saves the workspace for the page that changed it. A failure concerns every preset, not that page: it has no page
+    /// of its own.
+    /// </summary>
+    public async Task<ApplicationActionResult> SaveWorkspaceAsync(
+        CancellationToken callerCancellationToken,
+        AppPage startedFrom = AppPage.Presets)
     {
         return await RunAsync(
                 ApplicationBusyState.SavingWorkspace,
+                startedFrom,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -47,7 +55,7 @@ public sealed partial class OnlyWingetApplication
                     }
                     AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Workspace saved", "Workspace state was saved.");
                 },
-                "Unable to save workspace.", waitForTurn: true)
+                "Unable to save workspace.", waitForTurn: true, errorPage: AppPage.Home)
             .ConfigureAwait(false);
     }
 
@@ -55,6 +63,7 @@ public sealed partial class OnlyWingetApplication
     {
         return await RunAsync(
                 ApplicationBusyState.CheckingCapabilities,
+                AppPage.Home,
                 callerCancellationToken,
                 async cancellationToken =>
                 {
@@ -70,7 +79,7 @@ public sealed partial class OnlyWingetApplication
     }
 
     public ApplicationActionResult AddPreset(string name) =>
-        Run(() =>
+        Run(AppPage.Presets, () =>
         {
             var preset = new Preset(name, []);
             if (FindPreset(preset.Name) is not null)
@@ -84,7 +93,7 @@ public sealed partial class OnlyWingetApplication
         }, requiresIdle: true);
 
     public ApplicationActionResult RenameActivePreset(string name) =>
-        Run(() =>
+        Run(AppPage.Presets, () =>
         {
             var active = RequireActivePreset();
             var renamed = new Preset(name, active.Packages);
@@ -99,7 +108,7 @@ public sealed partial class OnlyWingetApplication
         }, requiresIdle: true);
 
     public ApplicationActionResult RemoveActivePreset() =>
-        Run(() =>
+        Run(AppPage.Presets, () =>
         {
             var active = RequireActivePreset();
             var remaining = workspace.Presets
@@ -112,7 +121,7 @@ public sealed partial class OnlyWingetApplication
         }, requiresIdle: true);
 
     public ApplicationActionResult SetActivePreset(string name) =>
-        Run(() =>
+        Run(AppPage.Presets, () =>
         {
             var preset = FindPreset(name) ?? throw new InvalidOperationException("Preset was not found.");
             workspace = new WorkspaceState(workspace.Presets, preset.Name);
@@ -122,7 +131,7 @@ public sealed partial class OnlyWingetApplication
     public async Task<ApplicationActionResult> AddPackageToActivePresetAsync(
         PackageIdentity package,
         CancellationToken callerCancellationToken) =>
-        await RunAsync(ApplicationBusyState.ValidatingPackages, callerCancellationToken, async cancellationToken =>
+        await RunAsync(ApplicationBusyState.ValidatingPackages, AppPage.Presets, callerCancellationToken, async cancellationToken =>
         {
             ArgumentNullException.ThrowIfNull(package);
             var validated = await ValidatePackageAsync(package, cancellationToken).ConfigureAwait(false);
@@ -140,7 +149,7 @@ public sealed partial class OnlyWingetApplication
         PackageIdentity current,
         PackageIdentity replacement,
         CancellationToken callerCancellationToken) =>
-        await RunAsync(ApplicationBusyState.ValidatingPackages, callerCancellationToken, async cancellationToken =>
+        await RunAsync(ApplicationBusyState.ValidatingPackages, AppPage.Presets, callerCancellationToken, async cancellationToken =>
         {
             ArgumentNullException.ThrowIfNull(current);
             ArgumentNullException.ThrowIfNull(replacement);
@@ -169,7 +178,7 @@ public sealed partial class OnlyWingetApplication
         }, "Unable to validate the package.").ConfigureAwait(false);
 
     public ApplicationActionResult RemoveSelectedPackagesFromActivePreset() =>
-        Run(() =>
+        Run(AppPage.Presets, () =>
         {
             var active = RequireActivePreset();
             var selected = presetInstallSelection.Selected.ToArray();
@@ -185,24 +194,24 @@ public sealed partial class OnlyWingetApplication
             AddActivity(ActivityCategory.Presets, ActivitySeverity.Success, "Packages removed", selected.Length.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
         }, requiresIdle: true);
 
-    public ApplicationActionResult TogglePresetPackageInclusion(PackageIdentity package) => ToggleSelection(presetInstallSelection, package);
+    public ApplicationActionResult TogglePresetPackageInclusion(PackageIdentity package) => ToggleSelection(AppPage.Presets, presetInstallSelection, package);
 
-    public ApplicationActionResult ToggleAllPresetPackages() => Run(presetInstallSelection.ToggleAll);
+    public ApplicationActionResult ToggleAllPresetPackages() => Run(AppPage.Presets, presetInstallSelection.ToggleAll);
 
     public ApplicationActionResult SelectPresetPackage(PackageIdentity package) =>
-        Run(() =>
+        Run(AppPage.Presets, () =>
         {
             presetInstallSelection.ClearSelection();
             presetInstallSelection.SetSelected(package, true);
         });
 
     public ApplicationActionResult SetPresetPackagesInclusion(IEnumerable<PackageIdentity> packages, bool isSelected) =>
-        Run(() => { foreach (var p in packages) presetInstallSelection.SetSelected(p, isSelected); });
+        Run(AppPage.Presets, () => { foreach (var p in packages) presetInstallSelection.SetSelected(p, isSelected); });
 
     public async Task<ApplicationActionResult> AddPackagesToActivePresetAsync(
         IEnumerable<PackageIdentity> packages,
         CancellationToken callerCancellationToken) =>
-        await RunAsync(ApplicationBusyState.ValidatingPackages, callerCancellationToken, async cancellationToken =>
+        await RunAsync(ApplicationBusyState.ValidatingPackages, AppPage.Presets, callerCancellationToken, async cancellationToken =>
         {
             ArgumentNullException.ThrowIfNull(packages);
             var active = RequireActivePreset();
@@ -249,7 +258,7 @@ public sealed partial class OnlyWingetApplication
     }
 
     public async Task<ApplicationActionResult> ImportPresetAsync(string json, CancellationToken callerCancellationToken) =>
-        await RunAsync(ApplicationBusyState.ValidatingPackages, callerCancellationToken, async cancellationToken =>
+        await RunAsync(ApplicationBusyState.ValidatingPackages, AppPage.Presets, callerCancellationToken, async cancellationToken =>
         {
             var preset = presetDocuments.Import(json);
             if (FindPreset(preset.Name) is not null)

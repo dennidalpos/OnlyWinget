@@ -1,9 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using OnlyWinget.Application.App;
 using OnlyWinget.Application.Presentation;
 using OnlyWinget.Application.Winget;
+using OnlyWinget.Presentation;
 
 namespace OnlyWinget.Controls;
 
@@ -78,7 +78,7 @@ public sealed partial class OperationTrackerControl : UserControl
             {
                 CancelOperationButton.Visibility = Visibility.Collapsed;
                 StatusIcon.Glyph = "\uE73E"; // Checkmark
-                StatusIcon.Foreground = GetThemeBrush("SystemFillColorSuccessBrush");
+                StatusIcon.Style = PresentationValues.GetStyle("SuccessIconStyle");
 
                 StatusTitle.Text = TextResources.Get("Progress_Completed");
                 OperationProgressBar.IsIndeterminate = false;
@@ -93,7 +93,7 @@ public sealed partial class OperationTrackerControl : UserControl
             {
                 CancelOperationButton.Visibility = Visibility.Collapsed;
                 StatusIcon.Glyph = "\uE783"; // Error badge
-                StatusIcon.Foreground = GetThemeBrush("SystemFillColorCriticalBrush");
+                StatusIcon.Style = PresentationValues.GetStyle("CriticalIconStyle");
 
                 StatusTitle.Text = TextResources.Get("Progress_Failed");
                 OperationProgressBar.IsIndeterminate = false;
@@ -150,7 +150,7 @@ public sealed partial class OperationTrackerControl : UserControl
     private void ShowActiveIcon()
     {
         StatusIcon.Glyph = ""; // Sync: static glyph, the horizontal bar carries the progress.
-        StatusIcon.Foreground = GetThemeBrush("AccentTextFillColorPrimaryBrush");
+        StatusIcon.Style = PresentationValues.GetStyle("AccentIconStyle");
     }
 
     private void OnDismissClick(object sender, RoutedEventArgs e)
@@ -172,11 +172,6 @@ public sealed partial class OperationTrackerControl : UserControl
         ApplicationBusyState.ValidatingPackages => TextResources.Get("State_ValidatingPackages"),
         _ => TextResources.Get("Tracker_Working")
     };
-
-    private static Brush GetThemeBrush(string key) =>
-        Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(key, out var res) && res is Brush brush
-            ? brush
-            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
     private void StartAutoDismissTimer(int milliseconds)
     {

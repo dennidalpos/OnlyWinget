@@ -69,13 +69,13 @@ public sealed partial class StatePresenter : UserControl, INotifyPropertyChanged
         _ => "\uE946"
     };
 
-    public Microsoft.UI.Xaml.Media.Brush IconForeground => Severity switch
+    public Style IconStyle => PresentationValues.GetStyle(Severity switch
     {
-        InfoBarSeverity.Error => PresentationValues.GetSeverityBrush("SystemFillColorCriticalBrush", Microsoft.UI.Colors.Red),
-        InfoBarSeverity.Warning => PresentationValues.GetSeverityBrush("SystemFillColorCautionBrush", Microsoft.UI.Colors.Orange),
-        InfoBarSeverity.Success => PresentationValues.GetSeverityBrush("SystemFillColorSuccessBrush", Microsoft.UI.Colors.Green),
-        _ => PresentationValues.GetSeverityBrush("SystemFillColorAttentionBrush", Microsoft.UI.Colors.Blue)
-    };
+        InfoBarSeverity.Error => "CriticalIconStyle",
+        InfoBarSeverity.Warning => "CautionIconStyle",
+        InfoBarSeverity.Success => "SuccessIconStyle",
+        _ => "AttentionIconStyle"
+    });
 
     public void Present(FeatureState state)
     {

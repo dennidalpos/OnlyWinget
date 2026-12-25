@@ -104,13 +104,10 @@ public sealed partial class SourcesViewModel : FeatureViewModel
         ApplyFilters();
         if (SelectedSource is not null)
             SelectedSource = Sources.FirstOrDefault(source => string.Equals(source.Name, SelectedSource.Name, StringComparison.OrdinalIgnoreCase));
-        PageState = !Workflow.State.Capabilities.CanUseWinget
-            ? FeatureState.Unavailable(Workflow.State.Capabilities.WingetUnavailableMessage)
-            : state.Error is not null
-            ? FeatureState.Error(state.Error)
-            : state.Sources.Count == 0
+        PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWinget, Workflow.State.Capabilities.WingetUnavailableMessage)
+            ?? (state.Sources.Count == 0
                 ? FeatureState.Empty(TextResources.Get("Empty_Sources"))
-                : FeatureState.Ready;
+                : FeatureState.Ready);
         Name.Validate();
         Argument.Validate();
         OnPropertyChanged(nameof(Commands));

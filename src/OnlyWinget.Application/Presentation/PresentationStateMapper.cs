@@ -30,7 +30,7 @@ public static class PresentationStateMapper
             state.ActivePreset?.Name,
             state.LastWindowsUpdateResults.Any(result => result.RebootRequired),
             state.BusyState != ApplicationBusyState.Idle,
-            state.UserVisibleError);
+            state.ErrorOn(AppPage.Home));
     }
 
     public static PresetsPresentationState ToPresetsState(OnlyWingetState state)
@@ -77,11 +77,11 @@ public static class PresentationStateMapper
                 new(UiCommandId.ExportPreset, "Command_Preset_Export", hasPreset && !isExecuting, Placement: UiCommandPlacement.Overflow),
                 new(UiCommandId.SaveWorkspace, "Command_Workspace_Save", isIdle, Icon: "Save"),
                 new(UiCommandId.InstallPreset, "Command_Preset_ApplyInstall", hasPackages && canUseWinget && isIdle, UiCommandKind.Primary, Icon: "Download"),
-                new(UiCommandId.UninstallPreset, "Command_Preset_ApplyUninstall", hasPackages && canUseWinget && isIdle, UiCommandKind.Destructive, ConfirmationResourceKey: "Dialog_UninstallPreset_Message"),
+                new(UiCommandId.UninstallPreset, "Command_Preset_ApplyUninstall", hasPackages && canUseWinget && isIdle, UiCommandKind.Destructive, TooltipResourceKey: "Tooltip_Preset_Uninstall", ConfirmationResourceKey: "Dialog_UninstallPreset_Message"),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isExecuting, UiCommandKind.Cancel, Icon: "Cancel")
             ],
             isExecuting,
-            state.UserVisibleError);
+            state.ErrorOn(AppPage.Presets));
     }
 
     public static SearchPresentationState ToSearchState(OnlyWingetState state)
@@ -116,7 +116,7 @@ public static class PresentationStateMapper
                 new(UiCommandId.AddSearchResults, "Command_Search_AddSelected", canUseWinget && state.SelectedSearchPackages.Count > 0 && isIdle, Icon: "Add")
             ],
             isLoading,
-            state.UserVisibleError);
+            state.ErrorOn(AppPage.Search));
     }
 
     public static UpdatesPresentationState ToUpdatesState(OnlyWingetState state)
@@ -164,13 +164,13 @@ public static class PresentationStateMapper
             [
                 new(UiCommandId.RefreshUpdates, "Command_Updates_Refresh", canUseWinget && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
                 new(UiCommandId.ApplyUpdates, "Command_Updates_ApplySelected", canUseWinget && state.SelectedUpdates.Count > 0 && isIdle, Icon: "Download"),
-                new(UiCommandId.ApplyAllUpdates, "Command_Updates_InstallAll", canUseWinget && state.Updates.Count > 0 && isIdle, Icon: "Download", ConfirmationResourceKey: "Dialog_WingetInstallAll_Message"),
+                new(UiCommandId.ApplyAllUpdates, "Command_Updates_InstallAll", canUseWinget && state.Updates.Count > 0 && isIdle, Icon: "Download", ConfirmationResourceKey: "Dialog_WingetInstallAll_Message", AlwaysConfirm: true),
                 new(UiCommandId.ReinstallUpdates, "Command_Updates_Reinstall", canReinstall, UiCommandKind.Destructive, IsVisible: reinstallPackages.Count > 0, Icon: "Refresh", TooltipResourceKey: "Tooltip_Updates_Reinstall", ConfirmationResourceKey: "Dialog_ReinstallUpdates_Message"),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isExecuting, UiCommandKind.Cancel, Icon: "Cancel")
             ],
             isLoading,
             isExecuting,
-            state.UserVisibleError);
+            state.ErrorOn(AppPage.WingetUpdates));
     }
 
     public static WindowsUpdatePresentationState ToWindowsUpdateState(OnlyWingetState state)
@@ -228,8 +228,8 @@ public static class PresentationStateMapper
             [
                 new(UiCommandId.ScanWindowsUpdates, "Command_WindowsUpdates_Scan", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
                 new(UiCommandId.InstallWindowsUpdates, "Command_WindowsUpdates_InstallSelected", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, Icon: "Download"),
-                new(UiCommandId.InstallAllWindowsUpdates, "Command_Updates_InstallAll", canUseWindowsUpdate && state.WindowsUpdates.Any(update => !update.IsHidden) && isIdle, Icon: "Download", ConfirmationResourceKey: "Dialog_WindowsInstallAll_Message"),
-                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message"),
+                new(UiCommandId.InstallAllWindowsUpdates, "Command_Updates_InstallAll", canUseWindowsUpdate && state.WindowsUpdates.Any(update => !update.IsHidden) && isIdle, Icon: "Download", ConfirmationResourceKey: "Dialog_WindowsInstallAll_Message", AlwaysConfirm: true),
+                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message", AlwaysConfirm: true),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isBusy, UiCommandKind.Cancel, Icon: "Cancel"),
                 new(UiCommandId.DownloadWindowsUpdates, "Command_WindowsUpdates_DownloadOnly", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, UiCommandKind.Secondary, UiCommandPlacement.Overflow, Icon: "Download"),
                 new(UiCommandId.HideWindowsUpdates, "Command_WindowsUpdates_Hide", canUseWindowsUpdate && state.SelectedWindowsUpdates.Count > 0 && isIdle, UiCommandKind.Secondary, UiCommandPlacement.Overflow, ConfirmationResourceKey: "Dialog_HideWindowsUpdates_Message"),
@@ -238,7 +238,7 @@ public static class PresentationStateMapper
             ],
             isScanning,
             isInstalling,
-            state.UserVisibleError ?? (canUseWindowsUpdate ? null : state.Capabilities.WindowsUpdateUnavailableMessage));
+            state.ErrorOn(AppPage.WindowsUpdates));
     }
 
     public static WindowsUpdateHistoryPresentationState ToWindowsUpdateHistoryState(OnlyWingetState state)
@@ -275,12 +275,12 @@ public static class PresentationStateMapper
             [
                 new(UiCommandId.LoadWindowsUpdateHistory, "Command_WindowsUpdates_LoadHistory", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
                 new(UiCommandId.UninstallWindowsUpdates, "Command_WindowsUpdates_Uninstall", canUseWindowsUpdate && selected.Count > 0 && isIdle, UiCommandKind.Destructive, ConfirmationResourceKey: "Dialog_UninstallWindowsUpdates_Message", Icon: "Delete"),
-                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message"),
+                new(UiCommandId.RestartWindows, "Command_WindowsUpdates_Restart", canUseWindowsUpdate && isIdle, UiCommandKind.Primary, IsVisible: state.RestartPending, Icon: "Refresh", ConfirmationResourceKey: "Dialog_RestartWindows_Message", AlwaysConfirm: true),
                 new(UiCommandId.CancelOperation, "Command_Operation_Cancel", isBusy, UiCommandKind.Cancel, Icon: "Cancel")
             ],
             isLoading,
             isManaging,
-            state.UserVisibleError ?? (canUseWindowsUpdate ? null : state.Capabilities.WindowsUpdateUnavailableMessage));
+            state.ErrorOn(AppPage.WindowsUpdateHistory));
     }
 
     public static SourcePresentationState ToSourceState(OnlyWingetState state)
@@ -293,6 +293,8 @@ public static class PresentationStateMapper
         var canConfigureSources = canUseWinget && state.Capabilities.IsElevated == true;
         var administratorHint = state.Capabilities.IsElevated == true ? null : "Sources_RequiresAdministrator";
 
+        // The list error stays until a source command succeeds, but must not hide a newer error of this page.
+        var error = state.PageErrors.GetValueOrDefault(AppPage.Sources) ?? state.SourceError?.Message ?? state.ErrorOn(AppPage.Sources);
         return new SourcePresentationState(
             state.Sources
                 .Select(source => new SourceRow(
@@ -311,7 +313,7 @@ public static class PresentationStateMapper
                 new(UiCommandId.ResetSources, "Command_Sources_Reset", canConfigureSources && isIdle, UiCommandKind.Destructive, UiCommandPlacement.Overflow, TooltipResourceKey: administratorHint, ConfirmationResourceKey: "Dialog_ResetSources_Message")
             ],
             isLoading,
-            state.SourceError?.Message ?? state.UserVisibleError ?? (canUseWinget ? null : state.Capabilities.WingetUnavailableMessage));
+            error);
     }
 
     public static ActivityPresentationState ToActivityState(OnlyWingetState state)
@@ -326,7 +328,8 @@ public static class PresentationStateMapper
             [
                 new(UiCommandId.ExportActivity, "Command_Activity_Export", state.Activity.Count > 0, Icon: "Save"),
                 new(UiCommandId.ClearActivity, "Command_Activity_Clear", state.Activity.Count > 0, UiCommandKind.Destructive, ConfirmationResourceKey: "Dialog_ClearActivity_Message")
-            ]);
+            ],
+            state.ErrorOn(AppPage.Activity));
     }
 
     private static OperationResultRow[] CreateOperationResultRows(OnlyWingetState state) =>

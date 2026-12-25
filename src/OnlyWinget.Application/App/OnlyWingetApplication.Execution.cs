@@ -23,34 +23,39 @@ public sealed partial class OnlyWingetApplication
                 .ToArray();
             return operationPlanner.CreatePresetPlan(new Preset(active.Name, includedPackages), action);
         });
-        return await ExecutePlanAsync(plan, cancellationToken, progress).ConfigureAwait(false);
+        return await ExecutePlanAsync(plan, AppPage.Presets, cancellationToken, progress).ConfigureAwait(false);
     }
 
     public ApplicationActionResult ClearActivity() =>
-        Run(() =>
+        Run(AppPage.Activity, () =>
         {
             activity.Clear();
-            userVisibleError = null;
+            ClearErrors(AppPage.Activity);
         });
 
     public ApplicationActionResult RestoreActivity(IEnumerable<ActivityEntry> entries) =>
-        Run(() =>
+        Run(AppPage.Activity, () =>
         {
             ArgumentNullException.ThrowIfNull(entries);
             activity.Clear();
             activity.AddRange(entries);
-            userVisibleError = null;
+            ClearErrors(AppPage.Activity);
         });
 
-    public ApplicationActionResult ReportExternalFailure(string message) =>
-        Run(() => throw new InvalidOperationException(
+    /// <summary>Starts work outside the guarded operations, such as a file export: like them, it clears the errors of its page.</summary>
+    public void BeginExternalOperation(AppPage page) => Run(page, () => ClearErrors(page));
+
+    /// <summary>Reports a failure outside the guarded operations on the page that raised it. A running operation is left untouched.</summary>
+    public ApplicationActionResult ReportExternalFailure(AppPage page, string message) =>
+        Run(page, () => throw new InvalidOperationException(
             string.IsNullOrWhiteSpace(message) ? "External operation failed." : message.Trim()));
 
     private Task<ApplicationActionResult> ExecutePlanAsync(
         OperationPlan plan,
+        AppPage page,
         CancellationToken cancellationToken,
         IProgress<OperationProgress>? progress) =>
-        RunAsync(ApplicationBusyState.ExecutingOperation, cancellationToken, async token =>
+        RunAsync(ApplicationBusyState.ExecutingOperation, page, cancellationToken, async token =>
         {
             RequireWinget();
             if (plan.HasWork) UpdateState(lastOperationResults.Clear);

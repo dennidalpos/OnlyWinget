@@ -29,6 +29,26 @@ public sealed class TextResourcesTests
         });
     }
 
+    [Fact]
+    public void StylesLookedUpFromCode_ExistInTheResources()
+    {
+        // PresentationValues.GetStyle throws on a missing key, and only when the page is shown.
+        var uiDirectory = Path.Combine(RepositoryRoot(), "src", "OnlyWinget");
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var defined = Directory.EnumerateFiles(uiDirectory, "*.xaml", SearchOption.AllDirectories)
+            .SelectMany(path => XDocument.Load(path).Descendants().Select(element => (string?)element.Attribute(xaml + "Key")))
+            .OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var used = Directory.EnumerateFiles(uiDirectory, "*.cs", SearchOption.AllDirectories)
+            .SelectMany(path => Regex.Matches(File.ReadAllText(path), "\"([A-Z][A-Za-z]+Style)\"").Select(match => match.Groups[1].Value))
+            // Composed from a severity in PresentationValues and StatusBadgeControl.
+            .Concat(new[] { "Success", "Caution", "Critical", "Attention" }.SelectMany(name => new[] { $"{name}StripStyle", $"{name}CaptionTextBlockStyle" }))
+            .Concat(new[] { "Critical", "Attention", "Secondary" }.SelectMany(name => new[] { $"{name}BadgeStyle", $"{name}CaptionTextBlockStyle", $"{name}IconStyle" }))
+            .Distinct().ToArray();
+
+        Assert.Contains("CautionIconStyle", used);
+        Assert.DoesNotContain(used, key => !defined.Contains(key));
+    }
+
     [Theory]
     [InlineData("en")]
     [InlineData("it")]
@@ -79,6 +99,24 @@ public sealed class TextResourcesTests
                 Assert.Contains("GB free", diskFormatted);
                 Assert.Equal("2d 3h 4m", uptimeFormatted);
                 Assert.Equal("Connected (Wi-Fi)", networkFormatted);
+            }
+        }
+        finally { TextResources.OverrideCulture = originalCulture; }
+    }
+
+    [Theory]
+    [InlineData("en", "included", "every|all")]
+    [InlineData("it", "inclusi", "tutti|ogni")]
+    public void PresetUninstallTexts_MentionOnlyTheIncludedPackages(string language, string included, string everything)
+    {
+        var originalCulture = TextResources.OverrideCulture;
+        try
+        {
+            TextResources.OverrideCulture = CultureInfo.GetCultureInfo(language);
+            foreach (var key in new[] { "Dialog_UninstallPreset_Message", "Tooltip_Preset_Uninstall" })
+            {
+                Assert.Contains(included, TextResources.Get(key));
+                Assert.DoesNotMatch($@"(?i)\b({everything})\b", TextResources.Get(key));
             }
         }
         finally { TextResources.OverrideCulture = originalCulture; }

@@ -450,12 +450,6 @@ public sealed partial class MainWindow : Window
                 _ => null
             };
 
-            Brush? brush = null;
-            if (brushKey is not null && Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(brushKey, out var res) && res is Brush b)
-            {
-                brush = b;
-            }
-
             if (route.IsSettings)
             {
                 if (RootNavigation.SettingsItem is NavigationViewItem settingsItem)
@@ -463,10 +457,7 @@ public sealed partial class MainWindow : Window
                     settingsItem.Content = TextResources.Get(route.LabelResourceKey);
                     settingsItem.Tag = route.Id;
                     settingsItem.Icon = new SymbolIcon(route.Icon);
-                    if (brush is not null)
-                    {
-                        settingsItem.Resources["NavigationViewSelectionIndicatorForeground"] = brush;
-                    }
+                    SetIndicatorBrush(settingsItem, brushKey);
                 }
                 continue;
             }
@@ -477,10 +468,7 @@ public sealed partial class MainWindow : Window
                 Tag = route.Id,
                 Icon = new SymbolIcon(route.Icon)
             };
-            if (brush is not null)
-            {
-                item.Resources["NavigationViewSelectionIndicatorForeground"] = brush;
-            }
+            SetIndicatorBrush(item, brushKey);
             AutomationProperties.SetAutomationId(item, $"Nav{char.ToUpperInvariant(route.Id[0])}{route.Id[1..]}");
             RootNavigation.MenuItems.Add(item);
         }
@@ -489,6 +477,20 @@ public sealed partial class MainWindow : Window
         {
             openLogsNav.Content = TextResources.Get("Menu_OpenLogs");
             ToolTipService.SetToolTip(openLogsNav, TextResources.Get("Menu_OpenLogs"));
+        }
+    }
+
+    // One brush per theme, so the item's template picks the right one and follows a theme change by itself.
+    private static void SetIndicatorBrush(NavigationViewItem item, string? brushKey)
+    {
+        if (brushKey is null) return;
+        item.Resources.ThemeDictionaries.Clear();
+        foreach (var (theme, resources) in Microsoft.UI.Xaml.Application.Current.Resources.ThemeDictionaries)
+        {
+            item.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+            {
+                ["NavigationViewSelectionIndicatorForeground"] = ((ResourceDictionary)resources)[brushKey]
+            };
         }
     }
 

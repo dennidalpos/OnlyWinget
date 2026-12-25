@@ -12,6 +12,21 @@
         <Setter Property="MinHeight" Value="104" />
         <Setter Property="Padding" Value="14,12" />
     </Style>
+    <Style x:Key="HomeMetricCardStyle" TargetType="Border" BasedOn="{StaticResource MetricCardStyle}">
+        <Setter Property="BorderBrush" Value="{ThemeResource AreaHomeBrush}" />
+    </Style>
+    <Style x:Key="PackagesMetricCardStyle" TargetType="Border" BasedOn="{StaticResource MetricCardStyle}">
+        <Setter Property="BorderBrush" Value="{ThemeResource AreaPackagesBrush}" />
+    </Style>
+    <Style x:Key="UpdatesMetricCardStyle" TargetType="Border" BasedOn="{StaticResource MetricCardStyle}">
+        <Setter Property="BorderBrush" Value="{ThemeResource AreaUpdatesBrush}" />
+    </Style>
+    <Style x:Key="SourcesMetricCardStyle" TargetType="Border" BasedOn="{StaticResource MetricCardStyle}">
+        <Setter Property="BorderBrush" Value="{ThemeResource AreaSourcesBrush}" />
+    </Style>
+    <Style x:Key="ActivityMetricCardStyle" TargetType="Border" BasedOn="{StaticResource MetricCardStyle}">
+        <Setter Property="BorderBrush" Value="{ThemeResource AreaActivityBrush}" />
+    </Style>
     <Style x:Key="ListCardStyle" TargetType="Border" BasedOn="{StaticResource CardStyle}">
         <Setter Property="Padding" Value="0" />
     </Style>

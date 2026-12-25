@@ -20,7 +20,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- State icon (progress is shown by the horizontal ProgressBar only) -->
-                    <FontIcon Grid.Column="0" Grid.Row="0" Grid.RowSpan="4" VerticalAlignment="Top" Margin="0,4,0,0" Glyph="{x:Bind IconGlyph, Mode=OneWay}" Foreground="{x:Bind IconForeground, Mode=OneWay}" FontSize="24" />
+                    <FontIcon Grid.Column="0" Grid.Row="0" Grid.RowSpan="4" VerticalAlignment="Top" Margin="0,4,0,0" Glyph="{x:Bind IconGlyph, Mode=OneWay}" Style="{x:Bind IconStyle, Mode=OneWay}" FontSize="24" />
 
                     <!-- Title & Message -->
                     <StackPanel Grid.Column="1" Grid.Row="0" Spacing="4">

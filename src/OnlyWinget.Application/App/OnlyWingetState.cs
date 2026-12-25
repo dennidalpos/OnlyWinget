@@ -32,9 +32,14 @@ public sealed record OnlyWingetState(
     IReadOnlyList<OperationExecutionResult> LastOperationResults,
     OperationProgress? OperationProgress,
     ApplicationBusyState BusyState,
-    string? UserVisibleError,
+    IReadOnlyDictionary<AppPage, string> PageErrors,
     IReadOnlyList<WindowsUpdateHistoryEntry>? WindowsUpdateHistory = null,
     IReadOnlyList<WindowsUpdateIdentity>? SelectedHistoryUpdates = null,
     SelectionHeaderState HistorySelectionHeader = default,
     bool RestartPending = false,
-    bool RefusedWhileBusy = false);
+    bool RefusedWhileBusy = false)
+{
+    /// <summary>The error to show on a page: its own or, on every page, the one that has no page.</summary>
+    public string? ErrorOn(AppPage page) =>
+        PageErrors.GetValueOrDefault(page) ?? PageErrors.GetValueOrDefault(AppPage.Home);
+}

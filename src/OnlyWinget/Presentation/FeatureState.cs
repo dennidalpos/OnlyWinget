@@ -25,4 +25,13 @@ public sealed record FeatureState(
     public static FeatureState Executing(string message) => new(FeatureStateKind.Executing, message);
     public static FeatureState Error(string message, string? details = null) => new(FeatureStateKind.Error, message, details);
     public static FeatureState Unavailable(string message, string? details = null) => new(FeatureStateKind.Unavailable, message, details);
+
+    /// <summary>
+    /// What a page shows before its own content: its error, then the missing capability; null when there is neither.
+    /// The error comes first because no other page shows it.
+    /// </summary>
+    public static FeatureState? Problem(string? error, bool isAvailable, string unavailableMessage) =>
+        error is not null && (isAvailable || error != unavailableMessage)
+            ? Error(error)
+            : isAvailable ? null : Unavailable(unavailableMessage);
 }

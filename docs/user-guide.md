@@ -48,7 +48,7 @@ flowchart TD
     Select --> Run["Start the action and review outcomes"]
 ~~~
 
-Add/edit/remove entries, export the list, then select packages for the intended install/uninstall action. Opening a preset selects all its packages. Editing it keeps your selection: a new package is selected, an edited one keeps the choice made for the previous entry. Persistent editing and preset changes are blocked during an operation. Apply or discard a draft before changing page, mode or preset. If an accepted edit fails to save, fields remain locked and Apply retries that save; do not add the edit again. Install skips a package that is already installed, also when WinGet lists the same product name under another ID (for example Google Chrome installed with the vendor setup); the outcome names that ID.
+Add/edit/remove entries, export the list, then select packages for the intended install/uninstall action. Only the selected packages, those included in the preset operation, are installed or uninstalled. Opening a preset selects all its packages. Editing it keeps your selection: a new package is selected, an edited one keeps the choice made for the previous entry. Persistent editing and preset changes are blocked during an operation. Apply or discard a draft before changing page, mode or preset. If an accepted edit fails to save, fields remain locked and Apply retries that save; do not add the edit again. Install skips a package that is already installed, also when WinGet lists the same product name under another ID (for example Google Chrome installed with the vendor setup); the outcome names that ID.
 
 The active preset change is automatically saved once accepted. If another instance has saved changes, export any unsaved preset you want to keep, then reopen OnlyWinget to reload the workspace. For other save errors, inspect the error and use Save workspace to retry.
 
@@ -73,21 +73,23 @@ Read source warnings even when other sources return usable results. Identical se
 
 ## 3. WinGet upgrades
 
-Under **Updates → WinGet**, scan and compare the installed and available versions. Apply selected rows or use **Install all** for all discovered rows. The app asks for confirmation when confirmations are enabled. To recover from an installer-type mismatch, select the affected package and choose **Uninstall and reinstall**. OnlyWinget waits for the old copy to be removed, then up to 60 seconds for its name to leave the installed list, installs the new one even if that name is still listed, and preserves the outcome of every phase. If a source fails during a scan, its previous rows and selection are kept while the other sources refresh.
+Under **Updates → WinGet**, scan and compare the installed and available versions. Apply selected rows or use **Install all** for all discovered rows. **Install all** always asks for confirmation; reinstalling asks when **Confirm destructive actions** is on. To recover from an installer-type mismatch, select the affected package and choose **Uninstall and reinstall**. OnlyWinget waits for the old copy to be removed, then up to 60 seconds for its name to leave the installed list, installs the new one even if that name is still listed, and preserves the outcome of every phase. If a source fails during a scan, its previous rows and selection are kept while the other sources refresh.
 
 ~~~mermaid
 flowchart LR
     Scan["Scan enabled sources"] --> Review["Review discovered upgrades"]
     Review --> Selected["Apply selected rows"]
     Review --> All["Install all discovered rows"]
-    Selected --> Confirm["Confirm if prompted"]
-    All --> Confirm
-    Confirm --> Execute["Run the batch"]
+    Selected --> Execute["Run the batch"]
+    All --> Confirm["Confirm"]
+    Confirm --> Execute
     Execute --> Outcome{"Batch outcome"}
     Outcome -->|Success| Rescan[Automatic rescan]
     Outcome -->|Failed or cancelled| Retain[Retain outcomes diagnostics and pending rows]
     Retain --> Inspect[Inspect installed state before retry]
 ~~~
+
+A page shows only the errors of its own operations, until the next operation of that page. Errors that concern the whole app, such as loading or saving the workspace, are shown on Home and on the page you are using, until the next operation. **Activity** records them all.
 
 Cancel requests interruption; it cannot guarantee an active native installer finishes or rolls back. Outcomes distinguish completed packages, an unconfirmed active package and packages never started. Failure/cancellation does not trigger an automatic rescan; a manual scan preserves the batch summary.
 
@@ -97,7 +99,7 @@ While an operation runs, commands that would start another one are disabled on e
 
 Under **Updates → Windows Update**, choose software, drivers, Microsoft Update and optional-update settings separately. Software is selected by default. Select software, drivers or both, then scan and inspect the KB, title and metadata before choosing updates. Like Windows Settings, the scan also searches the other update services registered on the PC, for example the Windows Insider service that delivers cumulative updates on Insider builds; see [update services](operations.md#update-services). If one of these additional services fails or does not respond within 2 minutes, the app keeps the other results and shows a warning with the service name in **Activity**; the list can then be incomplete.
 
-**Install all** excludes hidden results and installs the available updates from the current scan. To manage hidden updates, enable **Hidden updates** and scan again. Select rows and use **Hide** or **Show** to change their visibility. Open **History** to review results by category and uninstall eligible entries. If Windows requires a restart, use **Restart** and confirm if prompted. You can cancel a scheduled restart from this page.
+**Install all** excludes hidden results and installs the available updates from the current scan; it always asks for confirmation. To manage hidden updates, enable **Hidden updates** and scan again. Select rows and use **Hide** or **Show** to change their visibility. Open **History** to review results by category and uninstall eligible entries. If Windows requires a restart, use **Restart** and confirm: the app always asks. You can cancel a scheduled restart from this page.
 
 ~~~mermaid
 flowchart TD
@@ -148,7 +150,7 @@ Open logs instead shows diagnostic messages with filter/copy/export/clear. Clear
 
 ## 7. Settings
 
-Choose system/English/Italian language and system/light/dark theme, confirmations, diagnostics and log level. Preferences include continuing after an error and installer-hash bypass. **WinGet retries** allows zero to three extra attempts per package for transient failures and defaults to one. Packages with unknown installed versions and pinned packages are excluded by default. Enable their respective settings and scan again to include them where supported by WinGet. Changes save automatically. If a save or reset fails, the page shows an error and returns to the settings in use. Hash bypass changes WinGet verification and is off by default. **Reset preferences** asks for confirmation and saves the initial values again.
+Choose system/English/Italian language and system/light/dark theme, confirmations, diagnostics and log level. **Confirm destructive actions** covers uninstalling packages or Windows updates, reinstalling packages, hiding Windows updates, removing presets or sources, resetting sources or preferences and clearing the activity history. Restarting Windows and **Install all** ask even when it is off. Preferences include continuing after an error and installer-hash bypass. **WinGet retries** allows zero to three extra attempts per package for transient failures and defaults to one. Packages with unknown installed versions and pinned packages are excluded by default. Enable their respective settings and scan again to include them where supported by WinGet. Changes save automatically. If a save or reset fails, the page shows an error and returns to the settings in use. Hash bypass changes WinGet verification and is off by default. **Reset preferences** asks for confirmation when **Confirm destructive actions** is on and saves the initial values again.
 
 Hash bypass works only after an administrator runs `winget settings --enable InstallerHashOverride`; until then WinGet rejects the switch and OnlyWinget continues with hash validation. Per-user packages cannot be installed or upgraded while OnlyWinget runs as administrator: start it normally.
 
@@ -157,7 +159,7 @@ flowchart LR
     Settings["Open Settings"] --> Change["Change a preference"]
     Change --> Save["Automatic save"]
     Settings --> Reset["Reset preferences"]
-    Reset --> Confirm["Confirm the reset"]
+    Reset --> Confirm["Confirm if prompted"]
     Confirm --> Save
 ~~~
 

@@ -26,7 +26,6 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
     public ObservableCollection<WindowsUpdateDisplayRow> Updates { get; } = [];
     public IReadOnlyDictionary<UiCommandId, UiCommand> Commands { get; private set; } = new Dictionary<UiCommandId, UiCommand>();
     public bool IsBusy => IsScanning || IsInstalling;
-    public string? Error => Workflow.State.UserVisibleError;
     public bool RebootRequired => Workflow.State.LastWindowsUpdateResults.Any(result => result.RebootRequired);
 
     public bool IsEnabled(UiCommandId id) => Commands.TryGetValue(id, out var command) && command.IsEnabled;
@@ -36,18 +35,18 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
         Workflow.SetWindowsUpdatesSelection(rows.Select(row => new WindowsUpdateIdentity(row.UpdateId, row.RevisionNumber)), isSelected);
     public Task ScanAsync(WindowsUpdateOptions options) => RunAsync(token => Workflow.ScanWindowsUpdatesAsync(options, token));
 
-    /// <summary>Hides or shows the selected updates, then rescans so the list reflects the change.</summary>
+    /// <summary>Hides or shows the selected updates, then rescans on success so the list reflects the change.</summary>
     public Task SetHiddenAsync(bool hidden, WindowsUpdateOptions options) => RunAsync(async token =>
     {
         var result = await Workflow.HideSelectedWindowsUpdatesAsync(hidden, options, token);
-        // Cancel can also come from another page or the tracker, which do not reach this token.
-        if (!result.IsCancelled && !token.IsCancellationRequested)
+        // After a failure a rescan would clear the error from the page.
+        if (result.Succeeded && !token.IsCancellationRequested)
         {
             await Workflow.ScanWindowsUpdatesAsync(options, token);
         }
     });
 
-    public Task RestartAsync() => RunAsync(token => Workflow.ScheduleRestartAsync(TimeSpan.FromSeconds(30), token));
+    public Task RestartAsync() => RunAsync(token => Workflow.ScheduleRestartAsync(TimeSpan.FromSeconds(30), AppPage.WindowsUpdates, token));
     public Task CancelRestartAsync() => RunAsync(async token =>
     {
         await Workflow.CancelRestartAsync(token);
@@ -74,13 +73,10 @@ public sealed partial class WindowsUpdatesViewModel(Action<Action> dispatch, Onl
         IsScanning = state.IsScanning;
         IsInstalling = state.IsInstalling;
         HeaderState = state.HeaderState;
-        PageState = !Workflow.State.Capabilities.CanUseWindowsUpdate
-            ? FeatureState.Unavailable(Workflow.State.Capabilities.WindowsUpdateUnavailableMessage)
-            : state.Error is not null
-            ? FeatureState.Error(state.Error)
-            : state.Updates.Count == 0 && !state.IsScanning && !state.IsInstalling
+        PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWindowsUpdate, Workflow.State.Capabilities.WindowsUpdateUnavailableMessage)
+            ?? (state.Updates.Count == 0 && !state.IsScanning && !state.IsInstalling
                 ? FeatureState.Empty(TextResources.Get("Empty_WindowsUpdates"))
-                : FeatureState.Ready;
+                : FeatureState.Ready);
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(Commands));
     }

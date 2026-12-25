@@ -40,7 +40,7 @@ public sealed partial class SearchViewModel(Action<Action> dispatch, OnlyWingetA
         });
         if (added)
         {
-            await RunAsync(token => Workflow.SaveWorkspaceAsync(token));
+            await RunAsync(token => Workflow.SaveWorkspaceAsync(token, AppPage.Search));
         }
     }
 
@@ -56,15 +56,12 @@ public sealed partial class SearchViewModel(Action<Action> dispatch, OnlyWingetA
         Commands = state.Commands.ToDictionary(command => command.Id);
         IsLoading = state.IsLoading;
         HeaderState = state.HeaderState;
-        PageState = !Workflow.State.Capabilities.CanUseWinget
-            ? FeatureState.Unavailable(Workflow.State.Capabilities.WingetUnavailableMessage)
-            : state.Error is not null
-            ? FeatureState.Error(state.Error)
-            : state.IsLoading
+        PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWinget, Workflow.State.Capabilities.WingetUnavailableMessage)
+            ?? (state.IsLoading
                 ? FeatureState.Loading(TextResources.Get("Progress_Searching"))
                 : state.Results.Count == 0
-                    ? FeatureState.Empty(TextResources.Get("Empty_Search"))
-                    : FeatureState.Ready;
+                ? FeatureState.Empty(TextResources.Get("Empty_Search"))
+                : FeatureState.Ready);
         OnPropertyChanged(nameof(Commands));
     }
 

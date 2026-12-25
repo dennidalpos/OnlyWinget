@@ -62,14 +62,14 @@ public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatc
     {
         var result = await Workflow.UninstallHistoryUpdatesAsync(token);
         Workflow.RefreshRestartPending();
-        // Cancel can also come from another page or the tracker, which do not reach this token.
-        if (!result.IsCancelled && !token.IsCancellationRequested)
+        // After a failure a reload would clear the error from the page.
+        if (result.Succeeded && !token.IsCancellationRequested)
         {
             await Workflow.LoadWindowsUpdateHistoryAsync(token);
         }
     });
 
-    public Task RestartAsync() => RunAsync(token => Workflow.ScheduleRestartAsync(TimeSpan.FromSeconds(30), token));
+    public Task RestartAsync() => RunAsync(token => Workflow.ScheduleRestartAsync(TimeSpan.FromSeconds(30), AppPage.WindowsUpdateHistory, token));
 
     protected override void Refresh()
     {
@@ -84,13 +84,10 @@ public sealed partial class WindowsUpdateHistoryViewModel(Action<Action> dispatc
         HeaderState = state.HeaderState;
         IsBusy = state.IsLoading || state.IsManaging;
         Summary = string.Format(CultureInfo.CurrentCulture, TextResources.Get("History_Summary"), visible.Length);
-        PageState = !Workflow.State.Capabilities.CanUseWindowsUpdate
-            ? FeatureState.Unavailable(Workflow.State.Capabilities.WindowsUpdateUnavailableMessage)
-            : state.Error is not null
-                ? FeatureState.Error(state.Error)
-                : state.Rows.Count == 0 && !IsBusy
-                    ? FeatureState.Empty(TextResources.Get("Empty_WindowsUpdateHistory"))
-                    : FeatureState.Ready;
+        PageState = FeatureState.Problem(state.Error, Workflow.State.Capabilities.CanUseWindowsUpdate, Workflow.State.Capabilities.WindowsUpdateUnavailableMessage)
+            ?? (state.Rows.Count == 0 && !IsBusy
+                ? FeatureState.Empty(TextResources.Get("Empty_WindowsUpdateHistory"))
+                : FeatureState.Ready);
         OnPropertyChanged(nameof(Commands));
     }
 

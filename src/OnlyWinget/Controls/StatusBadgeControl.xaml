@@ -5,6 +5,17 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
+    <UserControl.Resources>
+        <Style x:Key="CriticalBadgeStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+        </Style>
+        <Style x:Key="AttentionBadgeStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorAttentionBrush}" />
+        </Style>
+        <Style x:Key="SecondaryBadgeStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        </Style>
+    </UserControl.Resources>
 
     <Border
         x:Name="BadgeBorder"
@@ -13,20 +24,16 @@
         BorderThickness="1"
         HorizontalAlignment="Left"
         VerticalAlignment="Center"
-        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        Background="{ThemeResource SubtleFillColorSecondaryBrush}">
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
             <FontIcon
                 x:Name="BadgeIcon"
                 FontSize="11"
                 VerticalAlignment="Center"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Visibility="Collapsed" />
             <TextBlock
                 x:Name="BadgeText"
-                Style="{StaticResource CaptionTextBlockStyle}"
                 FontWeight="Medium"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 VerticalAlignment="Center" />
         </StackPanel>
     </Border>
