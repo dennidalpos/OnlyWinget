@@ -120,7 +120,6 @@ public sealed partial class OnlyWingetApplication
         CancellationToken callerCancellationToken,
         IProgress<OperationProgress>? progress = null)
     {
-        RequireWinget();
         var selected = ReadState(() => searchSelection.Selected.ToArray());
         if (selected.Length == 0)
         {

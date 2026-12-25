@@ -57,7 +57,7 @@
                                     </Grid.RowDefinitions>
                                     <design:OnlyWingetWrapPanel Grid.Row="0" HorizontalSpacing="12" VerticalSpacing="8" VerticalAlignment="Center">
                                         <TextBlock x:Name="ManageSourcesSectionText" Text="{services:Localize Key=Section_ManageSources}" Style="{StaticResource SectionTitleTextBlockStyle}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <AutoSuggestBox x:Name="SourceSearchBox" PlaceholderText="{services:Localize Key=Activity_Search}" QueryIcon="Find" TextChanged="OnSourceSearchBoxChanged" Width="220" VerticalAlignment="Center" AutomationProperties.AutomationId="SourceSearchBox" AutomationProperties.Name="{services:Localize Key=Activity_Search}" />
+                                        <AutoSuggestBox x:Name="SourceSearchBox" PlaceholderText="{services:Localize Key=Sources_Search}" QueryIcon="Find" TextChanged="OnSourceSearchBoxChanged" Width="220" VerticalAlignment="Center" AutomationProperties.AutomationId="SourceSearchBox" AutomationProperties.Name="{services:Localize Key=Sources_Search}" />
                                         <Button x:Name="RefreshSourcesBtn" ToolTipService.ToolTip="{services:Localize Key=Command_Sources_Refresh}" AutomationProperties.Name="{services:Localize Key=Command_Sources_Refresh}" AutomationProperties.AutomationId="RefreshSourcesBtn" Click="OnRefreshSourcesClick" Padding="8,6" VerticalAlignment="Center">
                                             <SymbolIcon Symbol="Refresh" />
                                         </Button>
@@ -87,7 +87,7 @@
                                                         <TextBlock Text="{x:Bind Type, Mode=OneWay}" Style="{StaticResource RowSecondaryTextBlockStyle}" />
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                                        <ToggleSwitch AutomationProperties.AutomationId="SourceEnabledToggle" AutomationProperties.Name="{x:Bind Name, Mode=OneTime}" IsOn="{x:Bind IsEnabled, Mode=OneWay}" Toggled="OnSourceEnabledToggled" />
+                                                        <ToggleSwitch AutomationProperties.AutomationId="SourceEnabledToggle" AutomationProperties.Name="{x:Bind Name, Mode=OneTime}" IsOn="{x:Bind IsEnabled, Mode=OneWay}" Toggled="OnSourceEnabledToggled" OnContent="{services:Localize Key=Toggle_On}" OffContent="{services:Localize Key=Toggle_Off}" />
                                                         <TextBlock Text="{x:Bind Status, Mode=OneWay}" Style="{StaticResource RowSecondaryTextBlockStyle}" />
                                                     </StackPanel>
                                                 </Grid>

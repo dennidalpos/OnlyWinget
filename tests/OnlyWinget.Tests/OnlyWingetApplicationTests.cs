@@ -494,6 +494,32 @@ public sealed class OnlyWingetApplicationTests
     }
 
     [Fact]
+    public async Task SearchInstallSelectedDirectReportsUnavailableWingetOnTheSearchPage()
+    {
+        var search = new StubPackageSearch(
+            new PackageSearchResult(new PackageIdentity("Git.Git", "winget"), "Git", "2.0.0", "winget"));
+        var resolver = new StubPackageResolver(
+            new PackageResolution(new PackageIdentity("Git.Git", "winget"), "Git", "2.0.0", "winget", true, null));
+        var executor = new RecordingOperationExecutor(new OperationExecutionSummary([]));
+        var capabilities = new MutableSystemCapabilityService();
+        var app = CreateApplication(search: search, resolver: resolver, executor: executor, capabilityService: capabilities);
+
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        await app.SearchAsync("git", CancellationToken.None);
+        app.ToggleAllSearchResults();
+        capabilities.Current = new SystemCapabilities(true, false, true, true, null);
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+
+        var result = await app.InstallSelectedSearchResultsDirectAsync(CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("winget is not available", result.Error, StringComparison.Ordinal);
+        Assert.Equal(result.Error, app.State.ErrorOn(AppPage.Search));
+        Assert.Null(executor.LastPlan);
+    }
+
+    [Fact]
     public async Task SearchAddSelectedCreatesDefaultPresetWhenWorkspaceIsEmpty()
     {
         var search = new StubPackageSearch(
@@ -3013,6 +3039,14 @@ public sealed class OnlyWingetApplicationTests
     {
         public Task<SystemCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken) =>
             Task.FromResult(capabilities ?? new SystemCapabilities(true, true, true, true, null, IsElevated: true));
+    }
+
+    private sealed class MutableSystemCapabilityService : ISystemCapabilityService
+    {
+        public SystemCapabilities Current { get; set; } = new(true, true, true, true, null);
+
+        public Task<SystemCapabilities> GetCapabilitiesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Current);
     }
 
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
