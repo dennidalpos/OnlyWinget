@@ -28,10 +28,8 @@ public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, Only
     private OperationProgress? progress;
 
     public ObservableCollection<UpdateRow> Updates { get; } = [];
-    public ObservableCollection<OperationResultRow> OperationResults { get; } = [];
     public IReadOnlyDictionary<UiCommandId, UiCommand> Commands { get; private set; } = new Dictionary<UiCommandId, UiCommand>();
     public bool IsBusy => IsLoading || IsExecuting;
-    public bool HasOperationResults => OperationResults.Count > 0;
     public string ProgressText => OperationProgressFormatter.FormatProgressText(Progress, TextResources.Get);
     public bool ShouldInitialRefresh => Workflow.State.Capabilities.CanUseWinget && Workflow.State.Updates.Count == 0 && Workflow.State.BusyState == ApplicationBusyState.Idle;
     public bool IsEnabled(UiCommandId id) => Commands.TryGetValue(id, out var command) && command.IsEnabled;
@@ -67,10 +65,6 @@ public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, Only
             Publisher = TextResources.Get(row.Publisher),
             Status = TextResources.Get(row.Status ?? "Update_Status_Available")
         }), PackageKey);
-        OperationResults.ReplaceWith(state.OperationResults.Select(row => row with
-        {
-            Status = TextResources.Get(row.Status)
-        }));
         Commands = state.Commands.ToDictionary(command => command.Id);
         IsLoading = state.IsLoading;
         IsExecuting = state.IsExecuting;
@@ -83,7 +77,6 @@ public sealed partial class WingetUpdatesViewModel(Action<Action> dispatch, Only
         OnPropertyChanged(nameof(Commands));
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(IsBusy));
-        OnPropertyChanged(nameof(HasOperationResults));
     }
 
     private static string PackageKey(UpdateRow row) => $"{row.Source?.ToUpperInvariant() ?? string.Empty}|{row.PackageId.ToUpperInvariant()}";

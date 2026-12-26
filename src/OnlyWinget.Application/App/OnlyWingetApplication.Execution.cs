@@ -58,9 +58,16 @@ public sealed partial class OnlyWingetApplication
         RunAsync(ApplicationBusyState.ExecutingOperation, page, cancellationToken, async token =>
         {
             RequireWinget();
-            if (plan.HasWork) UpdateState(lastOperationResults.Clear);
+            if (plan.HasWork) BeginPackageBatch(plan.Selections.Count);
             await ExecutePlanCoreAsync(plan, token, progress).ConfigureAwait(false);
         }, UserText("Error_PackageOperationFailed", "Unable to complete the operation."));
+
+    // The results of this batch replace those of the previous one; RunAsync summarizes them when the operation ends.
+    private void BeginPackageBatch(int planned, PackageAction? finalAction = null) => UpdateState(() =>
+    {
+        lastOperationResults.Clear();
+        packageBatch = (planned, finalAction);
+    });
 
     private async Task ExecutePlanCoreAsync(
         OperationPlan plan,

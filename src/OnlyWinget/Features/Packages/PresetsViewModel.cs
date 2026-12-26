@@ -56,11 +56,9 @@ public sealed partial class PresetsViewModel : FeatureViewModel
 
     public ObservableCollection<string> PresetNames { get; } = [];
     public ObservableCollection<PresetPackageRow> Packages { get; } = [];
-    public ObservableCollection<OperationResultRow> OperationResults { get; } = [];
     public ValidatedField PresetName { get; }
     public ValidatedField PackageId { get; }
     public IReadOnlyDictionary<UiCommandId, UiCommand> Commands { get; private set; } = new Dictionary<UiCommandId, UiCommand>();
-    public bool HasOperationResults => OperationResults.Count > 0;
     public bool IsEnabled(UiCommandId id) => Commands.TryGetValue(id, out var command) && command.IsEnabled;
     public OperationProgress? Progress => Workflow.State.OperationProgress;
 
@@ -252,10 +250,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
             Name = string.IsNullOrWhiteSpace(row.Name) ? TextResources.Get("Value_Unknown") : row.Name,
             Version = string.IsNullOrWhiteSpace(row.Version) ? TextResources.Get("Value_Unknown") : row.Version
         }), PackageKey);
-        OperationResults.ReplaceWith(state.OperationResults.Select(row => row with
-        {
-            Status = TextResources.Get(row.Status)
-        }));
         Commands = state.Commands.ToDictionary(command => command.Id);
         ActivePresetName = state.ActivePresetName;
         HeaderState = state.HeaderState;
@@ -267,7 +261,6 @@ public sealed partial class PresetsViewModel : FeatureViewModel
         PresetName.Validate();
         PackageId.Validate();
         OnPropertyChanged(nameof(Commands));
-        OnPropertyChanged(nameof(HasOperationResults));
     }
 
     private string? ValidatePresetName(string value)

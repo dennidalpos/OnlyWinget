@@ -88,7 +88,7 @@ The WinUI shell is route-driven through `Shell/NavigationRegistry.cs`. User-faci
 
 Reusable presentation primitives live under `DesignSystem`: `PageScaffold` owns page chrome and responsive spacing, `OnlyWingetCommandBar` renders typed `UiCommand` definitions, and `OnlyWingetResponsivePanel`/`OnlyWingetWrapPanel` provide adaptive layout. State controls (`StatePresenter`) provide consistent inline status and error transitions. `OnlyWingetTable` has no per-column filters: search and filters belong to the pages. It owns shared header/row columns, `ListView` virtualization with `ItemsStackPanel`, horizontal scrolling, keyboard multi-selection, mixed select-all, UI Automation names, and stable collection binding.
 
-`Controls/OperationTrackerControl` is hosted above the page content in `MainWindow`. It shows operation progress and cancellation while a workflow is active, and briefly retains its completion status.
+`Controls/OperationTrackerControl` is hosted above the page content in `MainWindow`. It shows operation progress and cancellation while a workflow is active. When a package operation ends, it shows its `OperationSummary`, computed from the recorded results: the progress stops at the last package that ran, which can be one that succeeded. A full success closes by itself; every other outcome stays until it is closed or another operation starts.
 
 Feature ViewModels own operations, cancellation, validation, confirmation, clipboard, settings, and picker orchestration through the UI service collection created in `AppComposition`.
 

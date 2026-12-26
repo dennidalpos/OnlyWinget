@@ -7,7 +7,6 @@ public sealed record PresetsPresentationState(
     string? ActivePresetName,
     IReadOnlyList<PresetPackageRow> Packages,
     SelectionHeaderState HeaderState,
-    IReadOnlyList<OperationResultRow> OperationResults,
     IReadOnlyList<UiCommand> Commands,
     bool IsExecuting,
     string? Error);

@@ -54,6 +54,24 @@ public static class OperationProgressFormatter
         return $"{phaseText}{countSuffix} · {percentage}% · {progress.PackageId}";
     }
 
+    /// <summary>The outcome of a package operation, starting with what needs attention.</summary>
+    public static string FormatSummary(OperationSummary summary, Func<string, string> textResolver)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        ArgumentNullException.ThrowIfNull(textResolver);
+
+        (string Key, int Count, IReadOnlyList<string> Packages)[] parts =
+        [
+            ("Operation_Summary_Failed", summary.Failed.Count, summary.Failed),
+            ("Operation_Summary_Interrupted", summary.Interrupted.Count, summary.Interrupted),
+            ("Operation_Summary_NotStarted", summary.NotStarted, []),
+            ("Operation_Summary_Succeeded", summary.Succeeded, []),
+            ("Operation_Summary_Skipped", summary.Skipped, [])
+        ];
+        return string.Join(" · ", parts.Where(part => part.Count > 0)
+            .Select(part => string.Format(textResolver(part.Key), part.Count, string.Join(", ", part.Packages))));
+    }
+
     private static int CalculateCurrentPackageIndex(OperationProgress progress)
     {
         var total = progress.TotalPackages;

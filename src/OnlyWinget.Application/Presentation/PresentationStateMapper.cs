@@ -29,7 +29,6 @@ public static class PresentationStateMapper
         var isExecuting = state.BusyState is ApplicationBusyState.ExecutingOperation or ApplicationBusyState.ValidatingPackages;
         var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var canUseWinget = state.Capabilities.CanUseWinget;
-        var operationResults = CreateOperationResultRows(state);
 
         return new PresetsPresentationState(
             state.Workspace.Presets.Select(preset => preset.Name).ToArray(),
@@ -51,7 +50,6 @@ public static class PresentationStateMapper
                 .ThenBy(row => row.Source, StringComparer.OrdinalIgnoreCase)
                 .ToArray() ?? [],
             state.PresetInstallHeader,
-            operationResults,
             [
                 new(UiCommandId.AddPreset, "Command_Preset_Add", isIdle, UiCommandKind.Primary, Icon: "Add"),
                 new(UiCommandId.RenamePreset, "Command_Preset_Rename", hasPreset && isIdle, Icon: "Edit"),
@@ -112,8 +110,7 @@ public static class PresentationStateMapper
         var isExecuting = state.BusyState == ApplicationBusyState.ExecutingOperation;
         var isIdle = state.BusyState == ApplicationBusyState.Idle;
         var canUseWinget = state.Capabilities.CanUseWinget;
-        var operationResults = CreateOperationResultRows(state);
-        var operationResultsByPackage = operationResults
+        var operationResultsByPackage = CreateOperationResultRows(state)
             .GroupBy(result => new PackageIdentity(result.PackageId, result.Source))
             .ToDictionary(group => group.Key, group => group.Last());
         var reinstallPackages = OnlyWingetApplication.PackagesNeedingReinstall(state);
@@ -146,7 +143,6 @@ public static class PresentationStateMapper
                 .ThenBy(row => row.Source, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             state.UpdatesSelectionHeader,
-            operationResults,
             [
                 new(UiCommandId.RefreshUpdates, "Command_Updates_Refresh", canUseWinget && isIdle, UiCommandKind.Primary, Icon: "Refresh"),
                 new(UiCommandId.ApplyUpdates, "Command_Updates_ApplySelected", canUseWinget && state.SelectedUpdates.Count > 0 && isIdle, Icon: "Download"),
@@ -341,8 +337,6 @@ public static class PresentationStateMapper
                 return new OperationResultRow(
                     result.Selection.Package.Id,
                     result.Selection.Package.Source,
-                    result.Selection.Action,
-                    result.Succeeded,
                     isWarning ? "Operation_Status_Warning" : result.Error?.Kind == WingetErrorKind.Cancelled
                         ? "Operation_Status_Cancelled" : (result.Succeeded ? "Operation_Status_Succeeded" : "Operation_Status_Failed"),
                     errorDetails,

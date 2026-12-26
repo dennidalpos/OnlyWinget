@@ -91,7 +91,9 @@ flowchart TD
 
 Una pagina mostra solo gli errori delle proprie operazioni, fino alla successiva operazione di quella pagina. Gli errori che riguardano tutta l'app, come il caricamento o il salvataggio del workspace, compaiono nella Home e nella pagina in uso, fino alla successiva operazione. **Attività** li registra tutti.
 
-**Annulla è una richiesta di interruzione.** Non garantisce che l'installer attivo completi o annulli il proprio lavoro. Gli esiti distinguono operazioni già concluse, pacchetto attivo non confermato e pacchetti mai avviati. Un errore o una cancellazione non provoca una nuova scansione automatica; le scansioni manuali conservano il riepilogo del batch.
+**Annulla è una richiesta di interruzione.** Non garantisce che l'installer attivo completi o annulli il proprio lavoro. Gli esiti distinguono operazioni già concluse, pacchetto attivo non confermato e pacchetti mai avviati. Un errore o una cancellazione non provoca una nuova scansione automatica; le scansioni manuali conservano l'esito nella colonna **Stato** delle righe ancora in elenco.
+
+Al termine di un'installazione, un aggiornamento o una disinstallazione, la barra in alto riassume i pacchetti: riusciti, saltati perché già installati, non riusciti, interrotti e non avviati. Indica il nome di quelli non riusciti o interrotti; **Vedi Log Attività** apre il motivo di ciascuno. Se tutti i pacchetti sono riusciti, la barra si chiude da sola. Altrimenti resta visibile finché non scegli **Chiudi** o avvii un'altra operazione.
 
 Durante un'operazione, i comandi che ne avvierebbero un'altra sono disattivati in tutte le pagine. Una richiesta che arriva comunque, per esempio Invio nella casella di ricerca, l'incolla in un preset o l'interruttore di una sorgente, non viene avviata: la barra di avanzamento in alto segnala che è già in corso un'altra operazione. **Annulla** in una pagina interrompe l'operazione in corso, anche se avviata da un'altra pagina.
 

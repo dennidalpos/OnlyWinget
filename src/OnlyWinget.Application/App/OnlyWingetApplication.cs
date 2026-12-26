@@ -74,6 +74,8 @@ public sealed partial class OnlyWingetApplication(
     private ClassifiedWingetError? sourceError;
     private readonly Dictionary<AppPage, string> pageErrors = [];
     private OperationProgress? operationProgress;
+    private OperationSummary? operationSummary;
+    private (int Planned, PackageAction? FinalAction)? packageBatch;
     private bool refusedWhileBusy;
     private readonly SemaphoreSlim operationGate = new(1, 1);
     private OnlyWingetState? cachedState;
@@ -123,7 +125,8 @@ public sealed partial class OnlyWingetApplication(
                 historySelection.Selected.ToArray(),
                 historySelection.HeaderState,
                 restartPending,
-                refusedWhileBusy);
+                refusedWhileBusy,
+                operationSummary);
 
             isStateDirty = false;
             return cachedState;
@@ -205,6 +208,7 @@ public sealed partial class OnlyWingetApplication(
                 busyState = state;
                 ClearErrors(page);
                 operationProgress = null;
+                operationSummary = null;
                 refusedWhileBusy = false;
             });
             NotifyStateChanged();
@@ -245,6 +249,11 @@ public sealed partial class OnlyWingetApplication(
             {
                 busyState = ApplicationBusyState.Idle;
                 refusedWhileBusy = false;
+                if (packageBatch is { } batch)
+                {
+                    operationSummary = OperationSummary.Create(lastOperationResults, batch.Planned, batch.FinalAction);
+                    packageBatch = null;
+                }
                 currentOperationCts?.Dispose();
                 currentOperationCts = null;
             });

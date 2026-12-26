@@ -12,6 +12,7 @@ public sealed partial class OperationTrackerControl : UserControl
     private readonly OnlyWingetApplication workflow;
     private DispatcherTimer? autoDismissTimer;
     private OperationProgress? dismissedProgress;
+    private OperationSummary? dismissedSummary;
 
     public OperationTrackerControl() : this(null) { }
 
@@ -44,9 +45,10 @@ public sealed partial class OperationTrackerControl : UserControl
     {
         var isBusy = state.BusyState != ApplicationBusyState.Idle;
         var progress = state.OperationProgress;
+        var summary = isBusy ? null : state.OperationSummary;
         RefusedRequestText.Visibility = state.RefusedWhileBusy ? Visibility.Visible : Visibility.Collapsed;
 
-        if (!isBusy && progress == null)
+        if (!isBusy && progress == null && summary == null)
         {
             if (autoDismissTimer is null || !autoDismissTimer.IsEnabled)
             {
@@ -55,8 +57,8 @@ public sealed partial class OperationTrackerControl : UserControl
             return;
         }
 
-        // A failure the user already acknowledged stays hidden until a new operation reports progress.
-        if (!isBusy && progress != null && ReferenceEquals(progress, dismissedProgress))
+        // An outcome that was closed stays hidden until a new operation has one.
+        if (!isBusy && ReferenceEquals(progress, dismissedProgress) && ReferenceEquals(summary, dismissedSummary))
         {
             return;
         }
@@ -66,7 +68,13 @@ public sealed partial class OperationTrackerControl : UserControl
         TrackerRoot.Visibility = Visibility.Visible;
         DismissButton.Visibility = Visibility.Collapsed;
 
-        if (progress != null)
+        if (summary != null)
+        {
+            StatusDetail.Text = OperationProgressFormatter.FormatSummary(summary, TextResources.Get);
+            ToolTipService.SetToolTip(StatusDetail, StatusDetail.Text);
+            ShowOutcome(summary.IsComplete, keepOpen: !summary.IsComplete || summary.Skipped > 0);
+        }
+        else if (progress != null)
         {
             var formattedDetail = OperationProgressFormatter.FormatMessage(progress, TextResources.Get);
             StatusDetail.Text = string.IsNullOrWhiteSpace(formattedDetail)
@@ -74,33 +82,10 @@ public sealed partial class OperationTrackerControl : UserControl
                 : formattedDetail;
             ToolTipService.SetToolTip(StatusDetail, StatusDetail.Text);
 
-            if (progress.Phase == WingetProgressPhase.Completed)
+            if (progress.Phase is WingetProgressPhase.Completed or WingetProgressPhase.Failed)
             {
-                CancelOperationButton.Visibility = Visibility.Collapsed;
-                StatusIcon.Glyph = "\uE73E"; // Checkmark
-                StatusIcon.Style = PresentationValues.GetStyle("SuccessIconStyle");
-
-                StatusTitle.Text = TextResources.Get("Progress_Completed");
-                OperationProgressBar.IsIndeterminate = false;
-                OperationProgressBar.Value = 100;
-                PercentageText.Text = "100%";
-
-                StartAutoDismissTimer(2500);
-                return;
-            }
-
-            if (progress.Phase == WingetProgressPhase.Failed)
-            {
-                CancelOperationButton.Visibility = Visibility.Collapsed;
-                StatusIcon.Glyph = "\uE783"; // Error badge
-                StatusIcon.Style = PresentationValues.GetStyle("CriticalIconStyle");
-
-                StatusTitle.Text = TextResources.Get("Progress_Failed");
-                OperationProgressBar.IsIndeterminate = false;
-                PercentageText.Text = string.Empty;
-
-                // A failure stays on screen until acknowledged: a 4 s timer hid the cause before it could be read.
-                DismissButton.Visibility = Visibility.Visible;
+                var succeeded = progress.Phase == WingetProgressPhase.Completed;
+                ShowOutcome(succeeded, keepOpen: !succeeded);
                 return;
             }
 
@@ -147,15 +132,33 @@ public sealed partial class OperationTrackerControl : UserControl
         }
     }
 
+    private void ShowOutcome(bool succeeded, bool keepOpen)
+    {
+        CancelOperationButton.Visibility = Visibility.Collapsed;
+        StatusIcon.Glyph = succeeded ? "\uE73E" : "\uE783"; // Checkmark or error badge
+        StatusIcon.Style = PresentationValues.GetStyle(succeeded ? "SuccessIconStyle" : "CriticalIconStyle");
+        StatusTitle.Text = TextResources.Get(succeeded ? "Progress_Completed" : "Progress_Failed");
+        OperationProgressBar.IsIndeterminate = false;
+        if (succeeded) OperationProgressBar.Value = 100;
+        PercentageText.Text = succeeded ? "100%" : string.Empty;
+
+        // What the user has to read stays on screen until acknowledged: a 4 s timer hid the cause before it could be read.
+        if (keepOpen) DismissButton.Visibility = Visibility.Visible;
+        else StartAutoDismissTimer(2500);
+    }
+
     private void ShowActiveIcon()
     {
         StatusIcon.Glyph = ""; // Sync: static glyph, the horizontal bar carries the progress.
         StatusIcon.Style = PresentationValues.GetStyle("AccentIconStyle");
     }
 
-    private void OnDismissClick(object sender, RoutedEventArgs e)
+    private void OnDismissClick(object sender, RoutedEventArgs e) => Dismiss();
+
+    private void Dismiss()
     {
         dismissedProgress = workflow.State.OperationProgress;
+        dismissedSummary = workflow.State.OperationSummary;
         TrackerRoot.Visibility = Visibility.Collapsed;
     }
 
@@ -183,7 +186,7 @@ public sealed partial class OperationTrackerControl : UserControl
         autoDismissTimer.Tick += (s, e) =>
         {
             StopAutoDismissTimer();
-            TrackerRoot.Visibility = Visibility.Collapsed;
+            Dismiss();
         };
         autoDismissTimer.Start();
     }

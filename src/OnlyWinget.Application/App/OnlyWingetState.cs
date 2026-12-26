@@ -37,7 +37,8 @@ public sealed record OnlyWingetState(
     IReadOnlyList<WindowsUpdateIdentity>? SelectedHistoryUpdates = null,
     SelectionHeaderState HistorySelectionHeader = default,
     bool RestartPending = false,
-    bool RefusedWhileBusy = false)
+    bool RefusedWhileBusy = false,
+    OperationSummary? OperationSummary = null)
 {
     /// <summary>The error to show on a page: its own or, on every page, the one that has no page.</summary>
     public string? ErrorOn(AppPage page) =>

@@ -1,5 +1,7 @@
 using System.Reflection;
+using OnlyWinget.Application.Presentation;
 using OnlyWinget.Application.System;
+using OnlyWinget.Application.Winget;
 using OnlyWinget.Presentation;
 using System.Globalization;
 using System.Text;
@@ -133,6 +135,21 @@ public sealed class TextResourcesTests
             {
                 Assert.Contains("{0}", TextResources.Get(key));
             }
+        }
+        finally { TextResources.OverrideCulture = originalCulture; }
+    }
+
+    [Theory]
+    [InlineData("en", "Failed: 2 (A.App, B.App) · Interrupted: 1 (C.App) · Not started: 3 · Succeeded: 4 · Skipped (already installed): 5")]
+    [InlineData("it", "Non riusciti: 2 (A.App, B.App) · Interrotti: 1 (C.App) · Non avviati: 3 · Riusciti: 4 · Saltati (già installati): 5")]
+    public void OperationSummary_StartsWithWhatNeedsAttention(string language, string expected)
+    {
+        var originalCulture = TextResources.OverrideCulture;
+        try
+        {
+            TextResources.OverrideCulture = CultureInfo.GetCultureInfo(language);
+            Assert.Equal(expected, OperationProgressFormatter.FormatSummary(
+                new OperationSummary(4, 5, ["A.App", "B.App"], ["C.App"], 3), TextResources.Get));
         }
         finally { TextResources.OverrideCulture = originalCulture; }
     }

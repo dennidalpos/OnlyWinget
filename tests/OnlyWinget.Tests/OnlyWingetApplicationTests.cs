@@ -664,14 +664,11 @@ public sealed class OnlyWingetApplicationTests
         Assert.True(app.State.LastOperationResults[0].Succeeded);
         Assert.True(app.State.LastOperationResults[1].Succeeded);
 
-        var presentation = PresentationStateMapper.ToUpdatesState(app.State);
-        Assert.Equal(2, presentation.OperationResults.Count);
-        var gitResult = presentation.OperationResults.First(r => r.PackageId == "Git.Git");
-        var warningResult = presentation.OperationResults.First(r => r.PackageId == "NotApplicable.App");
-
-        Assert.Equal("Operation_Status_Succeeded", gitResult.Status);
-
-        Assert.Equal("Operation_Status_Warning", warningResult.Status);
+        // The rows leave the list; a rescan that finds one again shows its last outcome.
+        await app.RefreshUpdatesAsync(CancellationToken.None);
+        var rows = PresentationStateMapper.ToUpdatesState(app.State).Updates;
+        Assert.Equal("Operation_Status_Succeeded", rows.Single(row => row.PackageId == "Git.Git").Status);
+        Assert.Equal("Operation_Status_Warning", rows.Single(row => row.PackageId == "NotApplicable.App").Status);
 
         var warningActivity = app.State.Activity.FirstOrDefault(a => a.Title == "NotApplicable.App");
         Assert.NotNull(warningActivity);
@@ -825,7 +822,7 @@ public sealed class OnlyWingetApplicationTests
         Assert.False(result.Succeeded);
         Assert.Equal("Operation_Status_Failed", row.Status);
         Assert.Equal("Package was not found. (Exit code: 1 / 0x00000001)", row.ErrorDetails);
-        Assert.Single(presentation.OperationResults);
+        Assert.Single(app.State.LastOperationResults);
     }
 
     [Fact]
@@ -1500,6 +1497,9 @@ public sealed class OnlyWingetApplicationTests
         var opResult = Assert.Single(app.State.LastOperationResults);
         Assert.True(opResult.Succeeded);
         Assert.Contains("already present", opResult.CommandResult.StandardOutput);
+        // Nothing ran, so there is no progress: the summary is what tells the user.
+        Assert.Null(app.State.OperationProgress);
+        Assert.Equal((0, 1, true), (app.State.OperationSummary!.Succeeded, app.State.OperationSummary.Skipped, app.State.OperationSummary.IsComplete));
     }
 
     [Fact]
@@ -2454,7 +2454,7 @@ public sealed class OnlyWingetApplicationTests
         }
         Assert.Equal(scanSucceeds, (await app.RefreshUpdatesAsync(CancellationToken.None)).Succeeded);
         Assert.Equal(results, app.State.LastOperationResults);
-        Assert.Contains(PresentationStateMapper.ToUpdatesState(app.State).OperationResults,
+        Assert.Contains(PresentationStateMapper.ToUpdatesState(app.State).Updates,
             row => row.PackageId == "Failed.App" && row.ErrorDetails!.Contains("permission denied"));
         if (!scanSucceeds)
         {
@@ -2495,8 +2495,11 @@ public sealed class OnlyWingetApplicationTests
         Assert.Equal(3, app.State.LastOperationResults.Count);
         Assert.True(app.State.LastOperationResults[0].Succeeded);
         Assert.All(app.State.LastOperationResults.Skip(1), result => Assert.Equal(WingetErrorKind.Cancelled, result.Error?.Kind));
-        Assert.All(PresentationStateMapper.ToUpdatesState(app.State).OperationResults.Where(row => !row.Succeeded),
-            row => Assert.Equal("Operation_Status_Cancelled", row.Status));
+        Assert.Equal(["Operation_Status_Cancelled", "Operation_Status_Cancelled"],
+            PresentationStateMapper.ToUpdatesState(app.State).Updates.Select(row => row.Status));
+        var summary = app.State.OperationSummary!;
+        Assert.Equal((1, 1), (summary.Succeeded, summary.NotStarted));
+        Assert.Equal([app.State.LastOperationResults[1].Selection.Package.Id], summary.Interrupted);
         Assert.DoesNotContain(app.State.Updates, row => row.Package == first);
         Assert.Equal(2, app.State.SelectedUpdates.Count);
         Assert.Contains(app.State.Activity, entry => entry.Title == first.Id && entry.Severity == ActivitySeverity.Success);
@@ -2566,6 +2569,50 @@ public sealed class OnlyWingetApplicationTests
         Assert.True(app.State.LastOperationResults[0].Succeeded);
         Assert.Contains("no longer available", app.State.LastOperationResults[1].Error?.Message);
         Assert.Null(executor.LastPlan);
+        Assert.Equal([second.Id], app.State.OperationSummary!.Failed);
+        Assert.Equal(1, app.State.OperationSummary.Skipped);
+        // The page still gives the reason: the summary only names the package.
+        Assert.Contains("no longer available", app.State.ErrorOn(AppPage.Presets));
+    }
+
+    [Theory]
+    [InlineData(true, 1, 0)]
+    [InlineData(false, 0, 1)]
+    public async Task AFailedPackageIsTheOneTheSummaryNames(bool continueAfterFailure, int succeeded, int notStarted)
+    {
+        var failed = new PackageIdentity("A.Failed", "winget");
+        var good = new PackageIdentity("B.Good", "winget");
+        var executor = new WingetOperationExecutor(new OneFailureCommandRunner(failed.Id), new(), new(), TimeSpan.Zero);
+        var app = CreateApplication(resolver: new StubPackageResolver(), executor: executor);
+        app.ContinueOperationsAfterFailure = continueAfterFailure;
+        await app.RefreshCapabilitiesAsync(CancellationToken.None);
+        await app.RefreshSourcesAsync(CancellationToken.None);
+        app.AddPreset("Default");
+        await app.AddPackageToActivePresetAsync(failed, CancellationToken.None);
+        await app.AddPackageToActivePresetAsync(good, CancellationToken.None);
+
+        Assert.False((await app.ApplyActivePresetAsync(PackageAction.Install, CancellationToken.None)).Succeeded);
+
+        // The progress stops at the last package that ran, which can be one that succeeded.
+        Assert.Equal(continueAfterFailure ? good.Id : failed.Id, app.State.OperationProgress!.PackageId);
+        var summary = app.State.OperationSummary!;
+        Assert.Equal([failed.Id], summary.Failed);
+        Assert.Equal((succeeded, notStarted), (summary.Succeeded, summary.NotStarted));
+
+        // An empty request is no batch, and the next operation removes the summary of the previous one.
+        app.ToggleAllPresetPackages();
+        Assert.False((await app.ApplyActivePresetAsync(PackageAction.Install, CancellationToken.None)).Succeeded);
+        Assert.Null(app.State.OperationSummary);
+    }
+
+    private sealed class OneFailureCommandRunner(string failingId) : IWingetCommandRunner
+    {
+        public Task<WingetCommandResult> RunAsync(string command, IReadOnlyList<string> arguments, CancellationToken cancellationToken,
+            IProgress<WingetProgress>? progress = null, TimeSpan? timeout = null)
+        {
+            progress?.Report(new WingetProgress(WingetProgressPhase.Installing, 50, null));
+            return Task.FromResult(new WingetCommandResult(arguments.Contains(failingId) ? unchecked((int)0x8A150011) : 0, string.Empty, string.Empty));
+        }
     }
 
     [Fact]
@@ -2603,6 +2650,8 @@ public sealed class OnlyWingetApplicationTests
         Assert.Contains(app.State.LastOperationResults, row => row.Selection.Package.Equals(second) &&
             row.Selection.Action == PackageAction.Install && row.Succeeded);
         Assert.Equal(first, Assert.Single(app.State.Updates).Package);
+        Assert.Equal([first.Id], app.State.OperationSummary!.Failed);
+        Assert.Equal((1, 0), (app.State.OperationSummary.Succeeded, app.State.OperationSummary.NotStarted));
     }
 
     [Theory]
@@ -2675,6 +2724,7 @@ public sealed class OnlyWingetApplicationTests
 
         Assert.False(result.Succeeded);
         Assert.DoesNotContain(app.State.LastOperationResults, row => row.Selection.Action == PackageAction.Install);
+        Assert.Equal(["Google.Chrome"], app.State.OperationSummary!.Interrupted);
         Assert.Contains(app.State.Activity, entry => entry.Severity == ActivitySeverity.Error &&
             entry.Message.Contains("previous version was uninstalled", StringComparison.Ordinal));
     }
@@ -2735,6 +2785,7 @@ public sealed class OnlyWingetApplicationTests
 
         Assert.True(result.IsCancelled);
         Assert.Null(app.State.OperationProgress);
+        Assert.Null(app.State.OperationSummary);
         Assert.Null(app.State.ErrorOn(AppPage.WingetUpdates));
     }
 

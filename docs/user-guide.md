@@ -93,7 +93,9 @@ flowchart LR
 
 A page shows only the errors of its own operations, until the next operation of that page. Errors that concern the whole app, such as loading or saving the workspace, are shown on Home and on the page you are using, until the next operation. **Activity** records them all.
 
-Cancel requests interruption; it cannot guarantee an active native installer finishes or rolls back. Outcomes distinguish completed packages, an unconfirmed active package and packages never started. Failure/cancellation does not trigger an automatic rescan; a manual scan preserves the batch summary.
+Cancel requests interruption; it cannot guarantee an active native installer finishes or rolls back. Outcomes distinguish completed packages, an unconfirmed active package and packages never started. Failure/cancellation does not trigger an automatic rescan; a manual scan keeps the outcome in the **Status** column of the rows still listed.
+
+When an installation, upgrade or uninstallation ends, the bar at the top sums up the packages: succeeded, skipped because already installed, failed, interrupted and not started. It names the failed and interrupted ones; **View Activity Log** opens the reason for each. If every package succeeded, the bar closes by itself. Otherwise it stays until you choose **Dismiss** or start another operation.
 
 While an operation runs, commands that would start another one are disabled on every page. A request that still arrives, for example Enter in the search box, pasting into a preset or a source switch, is not started: the progress bar at the top says that another operation is in progress. A page's **Cancel** stops the running operation, whichever page started it.
 

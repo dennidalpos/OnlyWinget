@@ -143,7 +143,7 @@ public sealed partial class OnlyWingetApplication
                 throw new InvalidOperationException(UserText("Error_SelectForReinstall", "Select an update that needs reinstalling first."));
             }
 
-            UpdateState(lastOperationResults.Clear);
+            BeginPackageBatch(targets.Length, PackageAction.Install);
             var failures = new List<string>();
             for (var index = 0; index < targets.Length; index++)
             {
