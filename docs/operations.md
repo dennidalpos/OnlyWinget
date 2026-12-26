@@ -89,11 +89,24 @@ For an unprivileged per-user lifecycle run, invoke the script directly with `-Sc
 .\scripts\validate-installer-lifecycle.ps1 -Scope CurrentUser -Configuration Release -NoRestore -NonInteractive
 ```
 
-UI automation against a running app PID:
+### UI checks
+
+`ui-test.ps1` needs the `winapp` command and the PID of a running app. The checks change the language, a source preference and a preset selection, and they cannot see which data folder the app uses. Always start the app with isolated data:
 
 ```powershell
-.\scripts\ui-test.ps1 -AppPid <PID> -NonInteractive
+. .\scripts\support\UiTestDataHelpers.ps1
+. .\scripts\support\VerificationHelpers.ps1
+$dataRoot = New-UiTestDataRoot -Path "artifacts\tmp\ui-$(Get-Date -Format yyyyMMddHHmmss)" -Language it
+$exe = '.\artifacts\bin\OnlyWinget\Release\net10.0-windows10.0.17763.0\win-x64\OnlyWinget.exe'
+$app = Start-Process $exe -Environment @{ ONLYWINGET_DATA_ROOT = $dataRoot } -PassThru
+Assert-ResponsiveStartup -Process $app
+.\scripts\ui-test.ps1 -AppPid $app.Id -NonInteractive
+$app.CloseMainWindow()
 ```
+
+`New-UiTestDataRoot` creates a new folder with the chosen language (`en` or `it`) and a preset with two rows; the row checkbox check fails without them. `Start-Process -Environment` requires PowerShell 7.4 or later.
+
+The app comes to the foreground and receives keys: do not use the keyboard or the mouse during the run. Before sending keys, each check verifies that the focus is in the tested app.
 
 Import-picker cancellation targets only newly opened windows whose owner chain reaches the tested main window, with its PID verified. It never terminates `PickerHost` or closes unrelated dialogs. If ownership cannot be established, that check fails without closing the window. The full gate includes `scripts/test-ui-dialog-ownership.ps1`, an isolated native-window ownership regression.
 

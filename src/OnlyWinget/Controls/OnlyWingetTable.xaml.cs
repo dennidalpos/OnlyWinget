@@ -277,6 +277,7 @@ public sealed partial class OnlyWingetTable : UserControl
             };
             // The keyboard counterpart of the resize handle. The header is one tab stop: arrows move between columns.
             var columnButton = new Button { Content = header, Style = columnButtonStyle, IsTabStop = index == resizeTabStop };
+            AutomationProperties.SetAutomationId(columnButton, $"{AutomationProperties.GetAutomationId(this)}{Columns[index].BindingPath}Column");
             AutomationProperties.SetName(columnButton, string.Format(TextResources.Get("Table_ResizeColumn"), Columns[index].Header));
             AutomationProperties.SetHelpText(columnButton, TextResources.Get("Table_ResizeColumnHelp"));
             columnButtons[index] = columnButton;
