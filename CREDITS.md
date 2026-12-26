@@ -12,11 +12,12 @@ Reviewed 2026-12-25 against the repository's project references and NuGet lockfi
 
 ## Resolved NuGet packages
 
-The 83 package/version pairs below come from the locked project graphs and the x64 publish dependency graph. “Transitive app” means a package appears in the publish graph. The exact files in a distribution depend on the target, trimming and native build targets. “Build/test graph” covers versions outside the application publish graph.
+The 87 package/version pairs below come from the locked project graphs and the x64 publish dependency graph. “Transitive app” means a package appears in the publish graph. The exact files in a distribution depend on the target, trimming and native build targets. “Build/test graph” covers versions outside the application publish graph.
 
 | Package | Version | License or terms | Scope |
 | --- | --- | --- | --- |
 | [`CommunityToolkit.Mvvm`](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) | 8.4.2 | MIT | Direct app/test |
+| [`Microsoft.Bcl.AsyncInterfaces`](https://www.nuget.org/packages/Microsoft.Bcl.AsyncInterfaces/6.0.0) | 6.0.0 | MIT | Build/test graph |
 | [`Microsoft.CodeCoverage`](https://www.nuget.org/packages/Microsoft.CodeCoverage/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.Data.Sqlite.Core`](https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/10.0.16) | 10.0.16 | MIT | Transitive app |
 | [`Microsoft.EntityFrameworkCore`](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore/10.0.16) | 10.0.16 | MIT | Transitive app |
@@ -63,6 +64,7 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`Microsoft.TestPlatform.ObjectModel`](https://www.nuget.org/packages/Microsoft.TestPlatform.ObjectModel/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.TestPlatform.TestHost`](https://www.nuget.org/packages/Microsoft.TestPlatform.TestHost/18.13.0) | 18.13.0 | MIT | Build/test graph |
 | [`Microsoft.Web.WebView2`](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77) | 1.0.3719.77 | BSD-3-Clause terms in LICENSE.txt | Transitive app |
+| [`Microsoft.Win32.Registry`](https://www.nuget.org/packages/Microsoft.Win32.Registry/5.0.0) | 5.0.0 | MIT | Build/test graph |
 | [`Microsoft.Windows.AI.MachineLearning`](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103) | 2.5.103 | Microsoft Windows ML Runtime terms | Transitive app |
 | [`Microsoft.Windows.SDK.BuildTools`](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654) | 10.0.26100.4654 | Microsoft Windows SDK terms | Build/test graph |
 | [`Microsoft.Windows.SDK.BuildTools.MSIX`](https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.MSIX/1.7.251221100) | 1.7.251221100 | Microsoft Windows SDK terms | Build/test graph |
@@ -89,16 +91,18 @@ The 83 package/version pairs below come from the locked project graphs and the x
 | [`System.Diagnostics.EventLog`](https://www.nuget.org/packages/System.Diagnostics.EventLog/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`System.IO.Pipelines`](https://www.nuget.org/packages/System.IO.Pipelines/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`System.Numerics.Tensors`](https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0) | 9.0.0 | MIT | Transitive app |
+| [`System.Security.AccessControl`](https://www.nuget.org/packages/System.Security.AccessControl/6.0.1) | 6.0.1 | MIT | Build/test graph |
 | [`System.Text.Encodings.Web`](https://www.nuget.org/packages/System.Text.Encodings.Web/11.0.1) | 11.0.1 | MIT | Transitive app |
 | [`System.Text.Json`](https://www.nuget.org/packages/System.Text.Json/11.0.1) | 11.0.1 | MIT | Transitive app |
-| [`xunit`](https://www.nuget.org/packages/xunit/2.9.3) | 2.9.3 | Apache-2.0 | Direct test |
-| [`xunit.abstractions`](https://www.nuget.org/packages/xunit.abstractions/2.0.3) | 2.0.3 | Apache-2.0 (legacy license URL) | Build/test graph |
-| [`xunit.analyzers`](https://www.nuget.org/packages/xunit.analyzers/1.18.0) | 1.18.0 | Apache-2.0 | Build/test graph |
-| [`xunit.assert`](https://www.nuget.org/packages/xunit.assert/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
-| [`xunit.core`](https://www.nuget.org/packages/xunit.core/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
-| [`xunit.extensibility.core`](https://www.nuget.org/packages/xunit.extensibility.core/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
-| [`xunit.extensibility.execution`](https://www.nuget.org/packages/xunit.extensibility.execution/2.9.3) | 2.9.3 | Apache-2.0 | Build/test graph |
+| [`xunit.analyzers`](https://www.nuget.org/packages/xunit.analyzers/2.4.0) | 2.4.0 | Apache-2.0 | Build/test graph |
 | [`xunit.runner.visualstudio`](https://www.nuget.org/packages/xunit.runner.visualstudio/4.0.2) | 4.0.2 | Apache-2.0 | Direct test |
+| [`xunit.v3.assert`](https://www.nuget.org/packages/xunit.v3.assert/4.0.4) | 4.0.4 | Apache-2.0 | Build/test graph |
+| [`xunit.v3.common`](https://www.nuget.org/packages/xunit.v3.common/4.0.4) | 4.0.4 | Apache-2.0 | Build/test graph |
+| [`xunit.v3.core.mtp-off`](https://www.nuget.org/packages/xunit.v3.core.mtp-off/4.0.4) | 4.0.4 | Apache-2.0 | Build/test graph |
+| [`xunit.v3.extensibility.core`](https://www.nuget.org/packages/xunit.v3.extensibility.core/4.0.4) | 4.0.4 | Apache-2.0 | Build/test graph |
+| [`xunit.v3.mtp-off`](https://www.nuget.org/packages/xunit.v3.mtp-off/4.0.4) | 4.0.4 | Apache-2.0 | Direct test |
+| [`xunit.v3.runner.common`](https://www.nuget.org/packages/xunit.v3.runner.common/4.0.4) | 4.0.4 | Apache-2.0 | Build/test graph |
+| [`xunit.v3.runner.inproc.console`](https://www.nuget.org/packages/xunit.v3.runner.inproc.console/4.0.4) | 4.0.4 | Apache-2.0 | Build/test graph |
 
 ## Runtime, installer and web assets
 
